@@ -144,7 +144,7 @@
         },
         "methods": {
           "type": "array",
-          "description": "Bounded list of up to 20 payment accounts configured by Host Admin."
+          "description": "Bounded list of up to 20 payment accounts configured by Host Admin (with custom emoji, URL, or image icon)."
         },
         "lastAdminOpId": {
           "type": "string",

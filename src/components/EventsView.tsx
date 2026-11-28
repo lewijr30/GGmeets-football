@@ -15,7 +15,7 @@ interface EventsViewProps {
   onOpenBooking: (event: MatchEvent) => void;
 }
 
-const CORE_CATEGORIES = ['5-a-side', '7-a-side', 'Full Field', 'Volleyball', 'Basketball'];
+const CORE_CATEGORIES = ['Football', 'Volleyball'];
 
 export const EventsView: React.FC<EventsViewProps> = ({
   events,

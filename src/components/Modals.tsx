@@ -9,6 +9,7 @@ import {
   TelegramAccount,
 } from '../types';
 import { getMatchCapacity } from '../utils/capacity';
+import { PaymentIcon } from './PaymentIcon';
 import { SpotTracker } from './SpotTracker';
 
 interface BookingModalProps {
@@ -253,13 +254,18 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                     type="button"
                     key={m.id}
                     onClick={() => setPaymentMethod(m.name)}
-                    className={`py-3 px-3 rounded-2xl text-xs font-extrabold border transition cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap truncate ${
+                    className={`py-3 px-3 rounded-2xl text-xs font-extrabold border transition cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap truncate ${
                       selectedMethodInfo.name === m.name
                         ? 'bg-[#F5A623]/20 border-[#F5A623] text-[#F5A623]'
                         : 'bg-[#14141B] border-[#2A2419] text-zinc-400 hover:text-white'
                     }`}
                   >
-                    <span>{m.icon}</span>
+                    <PaymentIcon
+                      icon={m.icon}
+                      name={m.name}
+                      imgClassName="w-6 h-6 rounded-lg object-contain bg-black/40 p-0.5 shrink-0"
+                      textClassName="text-base leading-none shrink-0"
+                    />
                     <span className="truncate">{m.name}</span>
                   </button>
                 ))}
@@ -267,13 +273,23 @@ export const BookingModal: React.FC<BookingModalProps> = ({
 
               <div className="p-4 rounded-2xl bg-[#14141B] border border-[#2A2419] mt-3 space-y-2">
                 <div className="flex justify-between items-center gap-2">
-                  <div className="min-w-0">
-                    <p className="text-[10px] uppercase font-bold text-zinc-400">
-                      Transfer {totalFeeAmount} ETB To ({selectedMethodInfo.name}):
-                    </p>
-                    <p className="font-mono text-white text-base font-bold break-all">
-                      {selectedMethodInfo.accountNumber}
-                    </p>
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-10 h-10 rounded-xl bg-black/40 border border-[#2A2419] flex items-center justify-center overflow-hidden shrink-0">
+                      <PaymentIcon
+                        icon={selectedMethodInfo.icon}
+                        name={selectedMethodInfo.name}
+                        imgClassName="w-full h-full object-contain p-1"
+                        textClassName="text-lg leading-none"
+                      />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[10px] uppercase font-bold text-zinc-400">
+                        Transfer {totalFeeAmount} ETB To ({selectedMethodInfo.name}):
+                      </p>
+                      <p className="font-mono text-white text-base font-bold break-all">
+                        {selectedMethodInfo.accountNumber}
+                      </p>
+                    </div>
                   </div>
                   <button
                     type="button"

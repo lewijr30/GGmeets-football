@@ -79,3 +79,61 @@ export async function compressImageFile(
 
   throw new Error('Screenshot is too large even after compression. Please crop or choose another image.');
 }
+
+function renderLogoDataUrl(
+  img: HTMLImageElement,
+  maxDimension: number,
+  mimeType: 'image/png' | 'image/webp' | 'image/jpeg',
+  quality?: number
+): string {
+  let { width, height } = img;
+  if (width > maxDimension || height > maxDimension) {
+    if (width >= height) {
+      height = Math.max(1, Math.round((height * maxDimension) / width));
+      width = maxDimension;
+    } else {
+      width = Math.max(1, Math.round((width * maxDimension) / height));
+      height = maxDimension;
+    }
+  }
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    throw new Error('Image processing is unavailable in this browser.');
+  }
+
+  if (mimeType === 'image/jpeg') {
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, width, height);
+  }
+  ctx.drawImage(img, 0, 0, width, height);
+  return quality !== undefined ? canvas.toDataURL(mimeType, quality) : canvas.toDataURL(mimeType);
+}
+
+export async function compressLogoFile(
+  file: File,
+  maxChars = 40000
+): Promise<string> {
+  const rawDataUrl = await readFileAsDataUrl(file);
+  const img = await loadImageElement(rawDataUrl);
+
+  const candidates: Array<() => string> = [
+    () => renderLogoDataUrl(img, 192, 'image/webp', 0.88),
+    () => renderLogoDataUrl(img, 160, 'image/png'),
+    () => renderLogoDataUrl(img, 144, 'image/webp', 0.78),
+    () => renderLogoDataUrl(img, 128, 'image/jpeg', 0.8),
+    () => renderLogoDataUrl(img, 96, 'image/jpeg', 0.68),
+  ];
+
+  for (const buildCandidate of candidates) {
+    const candidate = buildCandidate();
+    if (candidate.length <= maxChars) {
+      return candidate;
+    }
+  }
+
+  throw new Error('Logo image is too large. Please choose a smaller logo image or paste an image URL.');
+}

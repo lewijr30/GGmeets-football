@@ -21,17 +21,7 @@ export const DEFAULT_PAYMENT_METHODS: PaymentAccountInfo[] = [
   },
 ];
 
-export const SPORT_FORMAT_OPTIONS: string[] = [
-  '5-a-side',
-  '7-a-side',
-  'Full Field',
-  'Volleyball',
-  'Basketball',
-  'Padel / Tennis',
-  'Badminton',
-  'Table Tennis',
-  'Running',
-];
+export const SPORT_FORMAT_OPTIONS: string[] = ['Football', 'Volleyball'];
 
 export const DEFAULT_GAMES: MatchEvent[] = [];
 

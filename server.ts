@@ -576,9 +576,7 @@ async function startServer() {
       }
 
       const matchId = sanitizeId(String(body.id || `m-${Date.now()}`), 'm');
-      const eventType = ['5-a-side', '7-a-side', 'Full Field'].includes(String(body.event_type))
-        ? String(body.event_type)
-        : '5-a-side';
+      const eventType = String(body.event_type || '').trim().slice(0, 40) || 'Football';
       const date = String(body.date || 'Today').trim().slice(0, 60) || 'Today';
       const time = String(body.time || '5:30 PM - 7:00 PM').trim().slice(0, 60) || '5:30 PM - 7:00 PM';
       const price = Math.max(0, Math.min(100000, Number(body.price) || 0));

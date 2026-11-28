@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import { SPORT_FORMAT_OPTIONS } from '../constants/data';
-import { verifyBotTokenAndSetupMiniApp } from '../lib/telegramAuth';
 import {
   AdminTab,
   ApprovalFilter,
@@ -11,6 +10,8 @@ import {
   TelegramBotConfig,
 } from '../types';
 import { getMatchCapacity } from '../utils/capacity';
+import { compressLogoFile } from '../utils/image';
+import { PaymentIcon, isImageIconValue } from './PaymentIcon';
 import { SpotTracker } from './SpotTracker';
 
 export interface MatchUpdatePayload {
@@ -36,7 +37,6 @@ interface AdminViewProps {
   events: MatchEvent[];
   paymentMethods: PaymentAccountInfo[];
   telegramBotConfig: TelegramBotConfig | null;
-  publicClientUrl: string;
   onSavePaymentMethods: (methods: PaymentAccountInfo[]) => Promise<string | null>;
   onSaveTelegramBotConfig: (config: TelegramBotConfig) => Promise<string | null>;
   onUpdatePaymentStatus: (bookingId: string, eventId: string, newStatus: BookingStatus) => void;
@@ -70,20 +70,8 @@ interface MatchPaymentGroup {
 
 const FILTER_STATUSES: ApprovalFilter[] = ['all', 'pending', 'approved', 'rejected'];
 
-const PRESET_PITCH_IMAGES = [
-  {
-    label: 'Floodlit Turf',
-    url: 'https://images.unsplash.com/photo-1574629810360-7efbbe195018?w=700',
-  },
-  {
-    label: 'Sunset 5-a-side',
-    url: 'https://images.unsplash.com/photo-1529900748604-07564a03e7a6?w=700',
-  },
-  {
-    label: 'Stadium Pitch',
-    url: 'https://images.unsplash.com/photo-1508098682722-e99c43a406b2?w=700',
-  },
-];
+const DEFAULT_MATCH_COVER_IMAGE =
+  'https://images.unsplash.com/photo-1574629810360-7efbbe195018?w=700';
 
 export const AdminView: React.FC<AdminViewProps> = ({
   adminTab,
@@ -95,7 +83,6 @@ export const AdminView: React.FC<AdminViewProps> = ({
   events,
   paymentMethods,
   telegramBotConfig,
-  publicClientUrl,
   onSavePaymentMethods,
   onSaveTelegramBotConfig,
   onUpdatePaymentStatus,
@@ -108,7 +95,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
 }) => {
   // Post Game Form State
   const [title, setTitle] = useState('');
-  const [eventType, setEventType] = useState('5-a-side');
+  const [eventType, setEventType] = useState('Football');
   const [customSport, setCustomSport] = useState('');
   const [price, setPrice] = useState('150');
   const [date, setDate] = useState('Today');
@@ -117,13 +104,13 @@ export const AdminView: React.FC<AdminViewProps> = ({
   const [location, setLocation] = useState('');
   const [description, setDescription] = useState('');
   const [uploadedImagePreview, setUploadedImagePreview] = useState<string | null>(null);
-  const [customImageUrl, setCustomImageUrl] = useState<string>(PRESET_PITCH_IMAGES[0].url);
+  const [customImageUrl, setCustomImageUrl] = useState<string>('');
   const [isPublishing, setIsPublishing] = useState(false);
 
   // Edit Game Modal State
   const [editingMatch, setEditingMatch] = useState<MatchEvent | null>(null);
   const [editTitle, setEditTitle] = useState('');
-  const [editEventType, setEditEventType] = useState('5-a-side');
+  const [editEventType, setEditEventType] = useState('Football');
   const [editCustomSport, setEditCustomSport] = useState('');
   const [editPrice, setEditPrice] = useState('150');
   const [editDate, setEditDate] = useState('');
@@ -149,12 +136,12 @@ export const AdminView: React.FC<AdminViewProps> = ({
   const [newMethodAccount, setNewMethodAccount] = useState('');
   const [newMethodReceiver, setNewMethodReceiver] = useState('');
   const [newMethodNote, setNewMethodNote] = useState('');
+  const [isUploadingPaymentIcon, setIsUploadingPaymentIcon] = useState(false);
   const [isSavingPayments, setIsSavingPayments] = useState(false);
   const [paymentsError, setPaymentsError] = useState<string | null>(null);
   const [paymentsSuccess, setPaymentsSuccess] = useState<string | null>(null);
 
   // Telegram Bot Setup State
-  const [botTokenInput, setBotTokenInput] = useState('');
   const [manualBotUsername, setManualBotUsername] = useState(
     telegramBotConfig?.botUsername || ''
   );
@@ -165,13 +152,13 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
   const activeCoverImage =
     uploadedImagePreview ||
-    (customImageUrl.trim().length > 0 ? customImageUrl.trim() : PRESET_PITCH_IMAGES[0].url);
+    (customImageUrl.trim().length > 0 ? customImageUrl.trim() : DEFAULT_MATCH_COVER_IMAGE);
 
   const editActiveCoverImage =
     editUploadedImagePreview ||
     (editCustomImageUrl.trim().length > 0
       ? editCustomImageUrl.trim()
-      : editingMatch?.image_url || PRESET_PITCH_IMAGES[0].url);
+      : editingMatch?.image_url || DEFAULT_MATCH_COVER_IMAGE);
 
   // Group and categorize all payment submissions strictly by match
   const matchPaymentGroups = useMemo<MatchPaymentGroup[]>(() => {
@@ -299,7 +286,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
   const openEditModal = (ev: MatchEvent) => {
     setEditingMatch(ev);
     setEditTitle(ev.title);
-    const currentType = ev.event_type || '5-a-side';
+    const currentType = ev.event_type || 'Football';
     if (SPORT_FORMAT_OPTIONS.includes(currentType)) {
       setEditEventType(currentType);
       setEditCustomSport('');
@@ -528,38 +515,105 @@ export const AdminView: React.FC<AdminViewProps> = ({
     setPaymentsSuccess(`✓ Added "${cleanName}" and published to player checkout!`);
   };
 
-  const handleConnectWithToken = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBotSetupError(null);
-    setBotSetupSuccess(null);
-    setIsConnectingBot(true);
+  const handlePaymentIconUpload = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+    onDone: (iconValue: string) => void
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setPaymentsError(null);
+    if (file.size > 15 * 1024 * 1024) {
+      setPaymentsError('Icon file exceeds 15MB. Please pick a smaller image.');
+      return;
+    }
+    setIsUploadingPaymentIcon(true);
+    try {
+      const compressed = await compressLogoFile(file);
+      onDone(compressed);
+    } catch (err) {
+      setPaymentsError(err instanceof Error ? err.message : 'Failed to process payment icon.');
+    } finally {
+      setIsUploadingPaymentIcon(false);
+    }
+  };
 
-    const { config, menuInstalled, error } = await verifyBotTokenAndSetupMiniApp(
-      botTokenInput,
-      publicClientUrl
-    );
-    if (!config || error) {
-      setIsConnectingBot(false);
-      setBotSetupError(error || 'Failed to verify Bot Token.');
+  const handlePaymentIconPaste = async (
+    e: React.ClipboardEvent<HTMLInputElement>,
+    onDone: (iconValue: string) => void
+  ) => {
+    setPaymentsError(null);
+    const clipboard = e.clipboardData;
+    if (!clipboard) return;
+
+    // 1. Pasted image file/blob directly from clipboard (e.g. Copy Image)
+    const imageFile =
+      Array.from(clipboard.files || []).find((f) => f.type.startsWith('image/')) ||
+      Array.from(clipboard.items || [])
+        .find((item) => item.kind === 'file' && item.type.startsWith('image/'))
+        ?.getAsFile();
+
+    if (imageFile) {
+      e.preventDefault();
+      setIsUploadingPaymentIcon(true);
+      try {
+        const compressed = await compressLogoFile(imageFile);
+        onDone(compressed);
+      } catch (err) {
+        setPaymentsError(err instanceof Error ? err.message : 'Failed to paste icon image.');
+      } finally {
+        setIsUploadingPaymentIcon(false);
+      }
       return;
     }
 
-    const saveErr = await onSaveTelegramBotConfig(config);
-    setIsConnectingBot(false);
+    const plain = clipboard.getData('text/plain').trim();
+    const html = clipboard.getData('text/html').trim();
 
-    if (saveErr) {
-      setBotSetupError(saveErr);
+    // 2. Pasted SVG code or HTML containing an SVG / <img> icon
+    const svgSource =
+      plain.startsWith('<svg') && plain.includes('</svg>')
+        ? plain
+        : html.match(/<svg[\s\S]*?<\/svg>/i)?.[0] || '';
+
+    if (svgSource) {
+      e.preventDefault();
+      const sanitizedSvg = svgSource
+        .replace(/<script[\s\S]*?<\/script>/gi, '')
+        .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+        .replace(/javascript:/gi, '');
+      const svgDataUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(sanitizedSvg)}`;
+      if (svgDataUrl.length <= 45000) {
+        onDone(svgDataUrl);
+      } else {
+        setPaymentsError('Pasted SVG icon is too large. Please paste a simpler SVG or image.');
+      }
       return;
     }
 
-    setBotTokenInput('');
-    setManualBotUsername(config.botUsername);
-    setManualBotId(config.botId);
-    setBotSetupSuccess(
-      menuInstalled
-        ? `✓ Connected @${config.botUsername} & installed the "⚽ Book Match" Mini App button in Telegram!`
-        : `✓ Connected @${config.botUsername} for client Telegram verification!`
-    );
+    if (!plain && html) {
+      const imgMatch = html.match(/<img[^>]+src=["']([^"']+)["']/i);
+      const extractedSrc = imgMatch?.[1]?.trim() || '';
+      if (extractedSrc && isImageIconValue(extractedSrc) && extractedSrc.length <= 45000) {
+        e.preventDefault();
+        onDone(extractedSrc);
+        return;
+      }
+    }
+
+    // 3. Pasted emoji, symbol, or image URL — replace cleanly instead of mixing with old icon
+    if (plain) {
+      e.preventDefault();
+      if (isImageIconValue(plain)) {
+        if (plain.length > 45000) {
+          setPaymentsError('Pasted icon URL/data is too large. Please use a shorter image URL.');
+          return;
+        }
+        onDone(plain);
+      } else {
+        onDone(Array.from(plain).slice(0, 12).join(''));
+      }
+    }
   };
 
   const handleSaveManualBot = async (e: React.FormEvent) => {
@@ -1111,40 +1165,16 @@ export const AdminView: React.FC<AdminViewProps> = ({
                       />
                     </label>
 
-                    <div className="space-y-2">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-[10px] font-bold uppercase text-zinc-400">
-                          Or Quick Preset:
-                        </span>
-                        {PRESET_PITCH_IMAGES.map((preset) => (
-                          <button
-                            type="button"
-                            key={preset.label}
-                            onClick={() => {
-                              setUploadedImagePreview(null);
-                              setCustomImageUrl(preset.url);
-                            }}
-                            className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border transition cursor-pointer ${
-                              !uploadedImagePreview && customImageUrl === preset.url
-                                ? 'bg-[#F5A623]/20 border-[#F5A623] text-[#F5A623]'
-                                : 'bg-[#14141B] border-[#2A2419] text-zinc-400 hover:text-white'
-                            }`}
-                          >
-                            {preset.label}
-                          </button>
-                        ))}
-                      </div>
-                      <input
-                        type="url"
-                        value={uploadedImagePreview ? '' : customImageUrl}
-                        onChange={(e) => {
-                          setUploadedImagePreview(null);
-                          setCustomImageUrl(e.target.value);
-                        }}
-                        placeholder="Or paste custom image URL (https://...)"
-                        className="w-full px-3.5 py-2 rounded-xl bg-[#14141B] border border-[#2A2419] text-white text-xs focus:border-[#F5A623] focus:outline-none"
-                      />
-                    </div>
+                    <input
+                      type="url"
+                      value={uploadedImagePreview ? '' : customImageUrl}
+                      onChange={(e) => {
+                        setUploadedImagePreview(null);
+                        setCustomImageUrl(e.target.value);
+                      }}
+                      placeholder="Or paste custom image URL (https://...)"
+                      className="w-full px-3.5 py-2 rounded-xl bg-[#14141B] border border-[#2A2419] text-white text-xs focus:border-[#F5A623] focus:outline-none"
+                    />
                   </div>
                 </div>
               </div>
@@ -1158,7 +1188,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   type="text"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="e.g. Saturday Evening Volleyball / 5-a-side Game"
+                  placeholder="e.g. Saturday Evening Football / Volleyball Game"
                   required
                   className="w-full px-4 py-3 rounded-xl bg-[#14141B] border border-[#2A2419] text-white text-xs focus:border-[#F5A623] focus:outline-none"
                 />
@@ -1421,21 +1451,82 @@ export const AdminView: React.FC<AdminViewProps> = ({
                       {isEditingThis && editMethodDraft ? (
                         <form onSubmit={handleSavePaymentMethodEdit} className="space-y-4">
                           <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-                            <div className="sm:col-span-2">
+                            <div className="sm:col-span-12">
                               <label className="text-[10px] font-bold uppercase text-zinc-400 block mb-1">
-                                Icon
+                                Custom Icon (Paste Emoji, Copied Image, SVG, or Image URL)
                               </label>
-                              <input
-                                type="text"
-                                maxLength={16}
-                                value={editMethodDraft.icon}
-                                onChange={(e) =>
-                                  setEditMethodDraft({ ...editMethodDraft, icon: e.target.value })
-                                }
-                                className="w-full px-3 py-2.5 rounded-xl bg-[#0D0D12] border border-[#2A2419] text-white text-sm text-center focus:border-[#F5A623] focus:outline-none"
-                              />
+                              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 p-2.5 rounded-xl bg-[#0D0D12] border border-[#2A2419]">
+                                <div className="w-11 h-11 rounded-xl bg-[#14141B] border border-[#2A2419] flex items-center justify-center overflow-hidden shrink-0">
+                                  <PaymentIcon
+                                    icon={editMethodDraft.icon}
+                                    name={editMethodDraft.name}
+                                    imgClassName="w-full h-full object-contain p-1"
+                                    textClassName="text-xl leading-none"
+                                  />
+                                </div>
+                                <input
+                                  type="text"
+                                  value={
+                                    editMethodDraft.icon.startsWith('data:')
+                                      ? ''
+                                      : editMethodDraft.icon
+                                  }
+                                  onFocus={(e) => e.currentTarget.select()}
+                                  onPaste={(e) =>
+                                    handlePaymentIconPaste(e, (val) =>
+                                      setEditMethodDraft((prev) =>
+                                        prev ? { ...prev, icon: val } : prev
+                                      )
+                                    )
+                                  }
+                                  onChange={(e) =>
+                                    setEditMethodDraft({ ...editMethodDraft, icon: e.target.value })
+                                  }
+                                  placeholder={
+                                    editMethodDraft.icon.startsWith('data:')
+                                      ? 'Custom image icon active — paste new icon or URL to replace'
+                                      : 'Paste emoji, image, SVG, or URL'
+                                  }
+                                  className="flex-1 px-3 py-2 rounded-xl bg-[#14141B] border border-[#2A2419] text-white text-xs focus:border-[#F5A623] focus:outline-none"
+                                />
+                                <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
+                                  {['📱', '🏦', '💳', '💸', '💰', '⚡'].map((preset) => (
+                                    <button
+                                      key={preset}
+                                      type="button"
+                                      onClick={() =>
+                                        setEditMethodDraft({ ...editMethodDraft, icon: preset })
+                                      }
+                                      className={`w-8 h-8 rounded-lg border text-sm flex items-center justify-center cursor-pointer transition ${
+                                        editMethodDraft.icon === preset
+                                          ? 'bg-[#F5A623]/20 border-[#F5A623]'
+                                          : 'bg-[#14141B] border-[#2A2419] hover:border-[#F5A623]/50'
+                                      }`}
+                                      title={`Use ${preset}`}
+                                    >
+                                      {preset}
+                                    </button>
+                                  ))}
+                                  <label className="px-3 py-2 rounded-xl bg-[#14141B] hover:border-[#F5A623] text-[#F5A623] border border-[#F5A623]/40 text-xs font-extrabold cursor-pointer transition whitespace-nowrap">
+                                    {isUploadingPaymentIcon ? '...' : '📷 Upload'}
+                                    <input
+                                      type="file"
+                                      accept="image/*"
+                                      disabled={isUploadingPaymentIcon}
+                                      onChange={(e) =>
+                                        handlePaymentIconUpload(e, (val) =>
+                                          setEditMethodDraft((prev) =>
+                                            prev ? { ...prev, icon: val } : prev
+                                          )
+                                        )
+                                      }
+                                      className="sr-only"
+                                    />
+                                  </label>
+                                </div>
+                              </div>
                             </div>
-                            <div className="sm:col-span-5">
+                            <div className="sm:col-span-6">
                               <label className="text-[10px] font-bold uppercase text-zinc-400 block mb-1">
                                 Payment Method Name *
                               </label>
@@ -1450,7 +1541,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                 className="w-full px-3.5 py-2.5 rounded-xl bg-[#0D0D12] border border-[#2A2419] text-white text-xs focus:border-[#F5A623] focus:outline-none"
                               />
                             </div>
-                            <div className="sm:col-span-5">
+                            <div className="sm:col-span-6">
                               <label className="text-[10px] font-bold uppercase text-zinc-400 block mb-1">
                                 Account Number / Phone *
                               </label>
@@ -1531,7 +1622,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                               </button>
                               <button
                                 type="submit"
-                                disabled={isSavingPayments}
+                                disabled={isSavingPayments || isUploadingPaymentIcon}
                                 className="px-5 py-2 rounded-xl bg-[#F5A623] hover:bg-[#FFB830] text-black text-xs font-extrabold cursor-pointer disabled:opacity-60"
                               >
                                 {isSavingPayments ? 'Saving...' : 'Save Method'}
@@ -1542,8 +1633,15 @@ export const AdminView: React.FC<AdminViewProps> = ({
                       ) : (
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                           <div className="space-y-1 min-w-0">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <span className="text-lg">{method.icon}</span>
+                            <div className="flex items-center gap-2.5 flex-wrap">
+                              <span className="w-9 h-9 rounded-xl bg-[#08080C] border border-[#2A2419] flex items-center justify-center overflow-hidden shrink-0">
+                                <PaymentIcon
+                                  icon={method.icon}
+                                  name={method.name}
+                                  imgClassName="w-full h-full object-contain p-1"
+                                  textClassName="text-lg leading-none"
+                                />
+                              </span>
                               <h4 className="font-extrabold text-white text-base">{method.name}</h4>
                               <span
                                 className={`px-2 py-0.5 rounded-md text-[10px] font-black uppercase ${
@@ -1616,20 +1714,66 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-                  <div className="sm:col-span-2">
+                  <div className="sm:col-span-12">
                     <label className="text-[10px] font-bold uppercase text-zinc-400 block mb-1">
-                      Icon
+                      Custom Icon (Paste Emoji, Copied Image, SVG, or Image URL)
                     </label>
-                    <input
-                      type="text"
-                      maxLength={16}
-                      value={newMethodIcon}
-                      onChange={(e) => setNewMethodIcon(e.target.value)}
-                      placeholder="💳"
-                      className="w-full px-3 py-2.5 rounded-xl bg-[#14141B] border border-[#2A2419] text-white text-sm text-center focus:border-[#F5A623] focus:outline-none"
-                    />
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 p-2.5 rounded-xl bg-[#14141B] border border-[#2A2419]">
+                      <div className="w-11 h-11 rounded-xl bg-[#0D0D12] border border-[#2A2419] flex items-center justify-center overflow-hidden shrink-0">
+                        <PaymentIcon
+                          icon={newMethodIcon}
+                          name={newMethodName || 'New Payment Method'}
+                          imgClassName="w-full h-full object-contain p-1"
+                          textClassName="text-xl leading-none"
+                        />
+                      </div>
+                      <input
+                        type="text"
+                        value={newMethodIcon.startsWith('data:') ? '' : newMethodIcon}
+                        onFocus={(e) => e.currentTarget.select()}
+                        onPaste={(e) =>
+                          handlePaymentIconPaste(e, (val) => setNewMethodIcon(val))
+                        }
+                        onChange={(e) => setNewMethodIcon(e.target.value)}
+                        placeholder={
+                          newMethodIcon.startsWith('data:')
+                            ? 'Custom image icon active — paste new icon or URL to replace'
+                            : 'Paste emoji, image, SVG, or URL'
+                        }
+                        className="flex-1 px-3 py-2 rounded-xl bg-[#0D0D12] border border-[#2A2419] text-white text-xs focus:border-[#F5A623] focus:outline-none"
+                      />
+                      <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
+                        {['📱', '🏦', '💳', '💸', '💰', '⚡'].map((preset) => (
+                          <button
+                            key={preset}
+                            type="button"
+                            onClick={() => setNewMethodIcon(preset)}
+                            className={`w-8 h-8 rounded-lg border text-sm flex items-center justify-center cursor-pointer transition ${
+                              newMethodIcon === preset
+                                ? 'bg-[#F5A623]/20 border-[#F5A623]'
+                                : 'bg-[#0D0D12] border-[#2A2419] hover:border-[#F5A623]/50'
+                            }`}
+                            title={`Use ${preset}`}
+                          >
+                            {preset}
+                          </button>
+                        ))}
+                        <label className="px-3 py-2 rounded-xl bg-[#0D0D12] hover:border-[#F5A623] text-[#F5A623] border border-[#F5A623]/40 text-xs font-extrabold cursor-pointer transition whitespace-nowrap">
+                          {isUploadingPaymentIcon ? '...' : '📷 Upload'}
+                          <input
+                            type="file"
+                            accept="image/*"
+                            disabled={isUploadingPaymentIcon}
+                            onChange={(e) =>
+                              handlePaymentIconUpload(e, (val) => setNewMethodIcon(val))
+                            }
+                            className="sr-only"
+                          />
+                        </label>
+                      </div>
+                    </div>
                   </div>
-                  <div className="sm:col-span-5">
+                  <div className="sm:col-span-6">
                     <label className="text-[10px] font-bold uppercase text-zinc-400 block mb-1">
                       Method Name *
                     </label>
@@ -1643,7 +1787,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                       className="w-full px-3.5 py-2.5 rounded-xl bg-[#14141B] border border-[#2A2419] text-white text-xs focus:border-[#F5A623] focus:outline-none"
                     />
                   </div>
-                  <div className="sm:col-span-5">
+                  <div className="sm:col-span-6">
                     <label className="text-[10px] font-bold uppercase text-zinc-400 block mb-1">
                       Account Number / Phone *
                     </label>
@@ -1689,7 +1833,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 <div className="flex justify-end">
                   <button
                     type="submit"
-                    disabled={isSavingPayments}
+                    disabled={isSavingPayments || isUploadingPaymentIcon}
                     className="px-6 py-3 rounded-xl bg-[#F5A623] hover:bg-[#FFB830] text-black font-extrabold text-xs uppercase cursor-pointer transition disabled:opacity-60"
                   >
                     {isSavingPayments ? 'Saving...' : '+ Add Payment Method'}
@@ -1726,40 +1870,6 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 )}
               </div>
 
-              {/* Quick 1-Click Setup Using BotFather Token */}
-              <form onSubmit={handleConnectWithToken} className="space-y-4">
-                <div>
-                  <label className="text-xs font-bold uppercase text-zinc-300 block mb-1.5">
-                    1-Click Connect: Paste @BotFather Bot Token
-                  </label>
-                  <p className="text-xs text-zinc-400 mb-3">
-                    Open <strong className="text-white">@BotFather</strong> in Telegram, create or
-                    select your bot, and paste the API token below. This automatically installs the{' '}
-                    <strong className="text-[#F5A623]">&ldquo;⚽ Book Match&rdquo;</strong> Mini App
-                    button on your bot (your secret token is never stored publicly).
-                  </p>
-                  <div className="flex flex-col sm:flex-row gap-3">
-                    <input
-                      type="password"
-                      value={botTokenInput}
-                      onChange={(e) => {
-                        setBotTokenInput(e.target.value);
-                        setBotSetupError(null);
-                      }}
-                      placeholder="e.g. 7123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw"
-                      className="flex-1 px-4 py-3 rounded-xl bg-[#14141B] border border-[#2A2419] text-white text-xs font-mono focus:border-[#2AABEE] focus:outline-none"
-                    />
-                    <button
-                      type="submit"
-                      disabled={isConnectingBot || !botTokenInput.trim()}
-                      className="px-6 py-3 rounded-xl bg-[#F5A623] hover:bg-[#FFB830] text-black font-extrabold text-xs uppercase cursor-pointer transition disabled:opacity-50 shrink-0"
-                    >
-                      {isConnectingBot ? 'Connecting...' : 'Connect & Setup Bot'}
-                    </button>
-                  </div>
-                </div>
-              </form>
-
               {botSetupError && (
                 <div className="p-3.5 rounded-2xl bg-red-500/15 border border-red-500/40 text-red-300 text-xs font-bold">
                   ⚠️ {botSetupError}
@@ -1772,38 +1882,46 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 </div>
               )}
 
-              {/* Manual Fallback without Token */}
-              <details className="rounded-2xl bg-[#08080C] border border-[#262118] p-4">
-                <summary className="text-xs font-bold text-zinc-300 cursor-pointer">
-                  Or configure manually with @BotUsername & Numeric Bot ID
-                </summary>
-                <form
-                  onSubmit={handleSaveManualBot}
-                  className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4"
-                >
-                  <input
-                    type="text"
-                    value={manualBotUsername}
-                    onChange={(e) => setManualBotUsername(e.target.value)}
-                    placeholder="Bot Username (e.g. AddisMeetUpBot)"
-                    className="px-3.5 py-2.5 rounded-xl bg-[#14141B] border border-[#2A2419] text-white text-xs focus:border-[#2AABEE] focus:outline-none"
-                  />
-                  <input
-                    type="text"
-                    value={manualBotId}
-                    onChange={(e) => setManualBotId(e.target.value)}
-                    placeholder="Numeric Bot ID (e.g. 7123456789)"
-                    className="px-3.5 py-2.5 rounded-xl bg-[#14141B] border border-[#2A2419] text-white text-xs font-mono focus:border-[#2AABEE] focus:outline-none"
-                  />
-                  <button
-                    type="submit"
-                    disabled={isConnectingBot}
-                    className="px-4 py-2.5 rounded-xl bg-[#14141B] hover:border-[#F5A623]/50 text-white border border-[#2A2419] font-bold text-xs cursor-pointer transition"
-                  >
-                    Save Bot Info
-                  </button>
-                </form>
-              </details>
+              <form onSubmit={handleSaveManualBot} className="space-y-4">
+                <div>
+                  <label className="text-xs font-bold uppercase text-zinc-300 block mb-1.5">
+                    Configure @BotUsername &amp; Numeric Bot ID
+                  </label>
+                  <p className="text-xs text-zinc-400 mb-3">
+                    Enter your Telegram bot username and numeric Bot ID so players can verify their
+                    Telegram account before browsing and booking.
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <input
+                      type="text"
+                      value={manualBotUsername}
+                      onChange={(e) => {
+                        setManualBotUsername(e.target.value);
+                        setBotSetupError(null);
+                      }}
+                      placeholder="Bot Username (e.g. AddisMeetUpBot)"
+                      className="px-4 py-3 rounded-xl bg-[#14141B] border border-[#2A2419] text-white text-xs focus:border-[#2AABEE] focus:outline-none"
+                    />
+                    <input
+                      type="text"
+                      value={manualBotId}
+                      onChange={(e) => {
+                        setManualBotId(e.target.value);
+                        setBotSetupError(null);
+                      }}
+                      placeholder="Numeric Bot ID (e.g. 7123456789)"
+                      className="px-4 py-3 rounded-xl bg-[#14141B] border border-[#2A2419] text-white text-xs font-mono focus:border-[#2AABEE] focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      disabled={isConnectingBot}
+                      className="px-6 py-3 rounded-xl bg-[#F5A623] hover:bg-[#FFB830] text-black font-extrabold text-xs uppercase cursor-pointer transition disabled:opacity-50"
+                    >
+                      {isConnectingBot ? 'Saving...' : 'Save Bot Info'}
+                    </button>
+                  </div>
+                </div>
+              </form>
             </div>
           </div>
         )}

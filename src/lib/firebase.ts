@@ -99,7 +99,7 @@ export function docToMatchEvent(data: Record<string, unknown>): MatchEvent {
   return {
     id: String(data.id || ''),
     title: String(data.title || 'Pickup Match'),
-    event_type: String(data.event_type || '5-a-side'),
+    event_type: String(data.event_type || 'Football'),
     date: String(data.date || 'Today'),
     time: String(data.time || 'TBA'),
     location: String(data.location || 'Addis Ababa'),

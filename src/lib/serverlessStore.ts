@@ -567,13 +567,33 @@ export async function savePaymentMethodsConfigServerless(
     const cleanName = String(item.name || '').trim().slice(0, 60);
     const cleanAccount = String(item.accountNumber || '').trim().slice(0, 60);
     const cleanReceiver = String(item.receiver || '').trim().slice(0, 80);
-    const cleanIcon = String(item.icon || '💳').trim().slice(0, 16) || '💳';
     const cleanNote = String(item.note || '').trim().slice(0, 240);
 
     if (!cleanName || !cleanAccount || !cleanReceiver) {
       return {
         error: 'Each payment method requires a Method Name, Account Number, and Account Holder Name.',
       };
+    }
+
+    const rawIcon = String(item.icon || '').trim();
+    let cleanIcon = '💳';
+    if (rawIcon.length > 0) {
+      const lowerIcon = rawIcon.toLowerCase();
+      const isImageOrUrl =
+        lowerIcon.startsWith('data:image/') ||
+        lowerIcon.startsWith('https://') ||
+        lowerIcon.startsWith('http://') ||
+        lowerIcon.startsWith('/');
+      if (isImageOrUrl) {
+        if (rawIcon.length > 45000) {
+          return {
+            error: `Icon for "${cleanName}" is too large (${Math.round(rawIcon.length / 1024)}KB). Please use a smaller icon image.`,
+          };
+        }
+        cleanIcon = rawIcon;
+      } else {
+        cleanIcon = Array.from(rawIcon).slice(0, 12).join('') || '💳';
+      }
     }
 
     let cleanId = sanitizeFirestoreId(item.id || `pm-${i + 1}`, `pm-${i + 1}`).slice(0, 40);
@@ -591,6 +611,10 @@ export async function savePaymentMethodsConfigServerless(
       note: cleanNote,
       enabled: Boolean(item.enabled),
     });
+  }
+
+  if (JSON.stringify(sanitized).length > 850000) {
+    return { error: 'Combined payment method icons exceed database limit. Use smaller icon images.' };
   }
 
   if (!sanitized.some((m) => m.enabled)) {
@@ -1152,7 +1176,7 @@ export async function createMatchServerless(
   }
 
   const matchId = sanitizeFirestoreId(String(body.id || `m-${Date.now()}`), 'm');
-  const eventType = String(body.event_type || '').trim().slice(0, 40) || '5-a-side';
+  const eventType = String(body.event_type || '').trim().slice(0, 40) || 'Football';
   const date = String(body.date || 'Today').trim().slice(0, MAX_DATE_LENGTH) || 'Today';
   const time =
     String(body.time || '5:30 PM - 7:00 PM').trim().slice(0, MAX_TIME_LENGTH) ||
@@ -1348,7 +1372,7 @@ export async function updateMatchDetailsServerless(
     };
   }
 
-  const eventType = String(updates.event_type || '').trim().slice(0, 40) || '5-a-side';
+  const eventType = String(updates.event_type || '').trim().slice(0, 40) || 'Football';
   const price = Math.max(0, Math.min(100000, Number(updates.price) || 0));
   const rawImage = String(updates.image_url || '').trim();
   const fallbackImage = String(

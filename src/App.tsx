@@ -106,13 +106,25 @@ function normalizePath(path: string): string {
   return trimmed === '' ? '/' : trimmed;
 }
 
-function getPublicClientUrl(): string {
-  const origin = window.location.origin;
-  if (origin.includes('ais-dev-')) {
-    return origin.replace('ais-dev-', 'ais-pre-');
+function isAdminLocation(path: string): boolean {
+  const normalized = normalizePath(path).toLowerCase();
+  if (normalized === '/admin' || normalized === '/admin/login' || normalized === '/admin/link') {
+    return true;
   }
-  return origin;
+  if (typeof window !== 'undefined') {
+    const params = new URLSearchParams(window.location.search);
+    const adminParam = (params.get('admin') || params.get('page') || '').toLowerCase();
+    if (adminParam === '1' || adminParam === 'true' || adminParam === 'admin' || adminParam === 'link') {
+      return true;
+    }
+    const hash = window.location.hash.toLowerCase().replace(/\/+$/, '');
+    if (hash === '#admin' || hash === '#/admin' || hash === '#/admin/link' || hash === '#/admin/login') {
+      return true;
+    }
+  }
+  return false;
 }
+
 
 function playNotificationChime() {
   try {
@@ -243,6 +255,8 @@ export function App() {
     [events, detailModalEventId]
   );
 
+  const [locationTick, setLocationTick] = useState(0);
+
   const navigate = useCallback((nextPath: string, replace = false) => {
     const normalized = normalizePath(nextPath);
     if (replace) {
@@ -254,11 +268,16 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    const handlePopState = () => {
+    const handleLocationChange = () => {
       setPathname(normalizePath(window.location.pathname));
+      setLocationTick((n) => n + 1);
     };
-    window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
+    window.addEventListener('popstate', handleLocationChange);
+    window.addEventListener('hashchange', handleLocationChange);
+    return () => {
+      window.removeEventListener('popstate', handleLocationChange);
+      window.removeEventListener('hashchange', handleLocationChange);
+    };
   }, []);
 
   const showToast = useCallback((msg: string) => {
@@ -678,7 +697,10 @@ export function App() {
     };
   }, [adminContext, applyIncomingBookings]);
 
-  const isAdminRoute = pathname === '/admin' || pathname === '/admin/login';
+  const isAdminRoute = useMemo(() => {
+    void locationTick;
+    return isAdminLocation(pathname);
+  }, [pathname, locationTick]);
 
   const pendingCount = useMemo(
     () => bookings.filter((b) => b.status === 'pending').length,
@@ -1336,7 +1358,6 @@ export function App() {
           events={events}
           paymentMethods={paymentMethods}
           telegramBotConfig={telegramBotConfig}
-          publicClientUrl={getPublicClientUrl()}
           onSavePaymentMethods={handleSavePaymentMethods}
           onSaveTelegramBotConfig={handleSaveTelegramBotConfig}
           onUpdatePaymentStatus={handleUpdatePaymentStatus}

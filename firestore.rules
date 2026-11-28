@@ -141,7 +141,7 @@ service cloud.firestore {
         item.keys().hasOnly(['id', 'name', 'icon', 'accountNumber', 'receiver', 'note', 'enabled']) &&
         item.id is string && item.id.size() >= 1 && item.id.size() <= 40 &&
         item.name is string && item.name.size() >= 1 && item.name.size() <= 60 &&
-        item.icon is string && item.icon.size() >= 1 && item.icon.size() <= 16 &&
+        item.icon is string && item.icon.size() >= 1 && item.icon.size() <= 45000 &&
         item.accountNumber is string && item.accountNumber.size() >= 1 && item.accountNumber.size() <= 60 &&
         item.receiver is string && item.receiver.size() >= 1 && item.receiver.size() <= 80 &&
         item.note is string && item.note.size() <= 240 &&
