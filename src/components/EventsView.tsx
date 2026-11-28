@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Booking, EventCategory, MatchEvent } from '../types';
 import { getMatchCapacity } from '../utils/capacity';
 import { SpotTracker } from './SpotTracker';
 
 interface EventsViewProps {
   events: MatchEvent[];
+  allEvents: MatchEvent[];
   bookings: Booking[];
   activeCategory: EventCategory;
   setActiveCategory: (category: EventCategory) => void;
@@ -14,10 +15,11 @@ interface EventsViewProps {
   onOpenBooking: (event: MatchEvent) => void;
 }
 
-const CATEGORIES: EventCategory[] = ['All', '5-a-side', '7-a-side', 'Full Field'];
+const CORE_CATEGORIES = ['5-a-side', '7-a-side', 'Full Field', 'Volleyball', 'Basketball'];
 
 export const EventsView: React.FC<EventsViewProps> = ({
   events,
+  allEvents,
   bookings,
   activeCategory,
   setActiveCategory,
@@ -26,15 +28,24 @@ export const EventsView: React.FC<EventsViewProps> = ({
   onOpenDetail,
   onOpenBooking,
 }) => {
+  const categories = useMemo<EventCategory[]>(() => {
+    const seen = new Set<string>(['All', ...CORE_CATEGORIES]);
+    for (const ev of allEvents) {
+      const cat = String(ev.event_type || '').trim();
+      if (cat) seen.add(cat);
+    }
+    return Array.from(seen);
+  }, [allEvents]);
+
   return (
     <main className="flex-1 max-w-7xl mx-auto px-4 sm:px-6 py-8 w-full pb-24 md:pb-12">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
         <div>
           <h2 className="text-3xl font-extrabold text-white tracking-tight">
-            Daily Football Matches
+            Daily Sports &amp; Games
           </h2>
           <p className="text-zinc-400 text-sm mt-1">
-            Select a game, complete mobile payment, and receive your pitch pass.
+            Select a game, choose number of players, complete payment, and reserve your spots.
           </p>
         </div>
 
@@ -42,7 +53,7 @@ export const EventsView: React.FC<EventsViewProps> = ({
           <span className="absolute left-3.5 top-2.5 text-zinc-400">🔍</span>
           <input
             type="text"
-            placeholder="Search pitch or location (e.g. Bole)..."
+            placeholder="Search game, sport, or location (e.g. Bole)..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#0D0D12] border border-[#2A2419] text-white text-xs focus:border-[#F5A623] focus:outline-none transition"
@@ -51,11 +62,11 @@ export const EventsView: React.FC<EventsViewProps> = ({
       </div>
 
       <div className="flex gap-2 overflow-x-auto pb-4 mb-6">
-        {CATEGORIES.map((cat) => (
+        {categories.map((cat) => (
           <button
             key={cat}
             onClick={() => setActiveCategory(cat)}
-            className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all duration-200 cursor-pointer ${
+            className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-all duration-200 cursor-pointer ${
               activeCategory === cat
                 ? 'bg-[#F5A623] text-black shadow-lg shadow-[#F5A623]/20'
                 : 'bg-[#14141B] text-zinc-400 hover:text-white border border-[#2A2419]'
@@ -68,16 +79,16 @@ export const EventsView: React.FC<EventsViewProps> = ({
 
       {events.length === 0 ? (
         <div className="p-12 text-center bg-[#0D0D12] rounded-3xl border border-[#262118] space-y-3">
-          <div className="text-4xl">⚽</div>
+          <div className="text-4xl">🏟️</div>
           <h3 className="text-lg font-bold text-white">
             {searchQuery || activeCategory !== 'All'
               ? 'No Matching Games Found'
-              : 'No Available Matches Yet'}
+              : 'No Available Games Yet'}
           </h3>
           <p className="text-zinc-400 text-xs">
             {searchQuery || activeCategory !== 'All'
-              ? 'Try clearing your search or selecting a different match format.'
-              : 'New pickup games will appear here live as soon as the host posts them.'}
+              ? 'Try clearing your search or selecting a different sport or format.'
+              : 'New games will appear here live as soon as the host posts them.'}
           </p>
         </div>
       ) : (
@@ -155,7 +166,7 @@ export const EventsView: React.FC<EventsViewProps> = ({
                         : 'bg-[#F5A623] text-black hover:bg-[#FFB830] shadow-lg shadow-[#F5A623]/20 cursor-pointer'
                     }`}
                   >
-                    {capacity.isFull ? '🔒 Booking Closed (Full)' : 'Join Game Now'}
+                    {capacity.isFull ? '🔒 Booking Closed (Full)' : 'Book Spot Now'}
                   </button>
                 </div>
               </div>

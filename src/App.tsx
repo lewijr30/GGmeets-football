@@ -15,7 +15,7 @@ import { MyPassesView } from './components/MyPassesView';
 import { Navbar } from './components/Navbar';
 import { ProfileView } from './components/ProfileView';
 import { TelegramVerifyGate } from './components/TelegramVerifyGate';
-import { DEFAULT_GAMES } from './constants/data';
+import { DEFAULT_GAMES, DEFAULT_PAYMENT_METHODS } from './constants/data';
 import {
   MAX_PHONE_LENGTH,
   MAX_PLAYER_NAME_LENGTH,
@@ -33,6 +33,7 @@ import {
   checkAdminLockStatusServerless,
   createMatchServerless,
   decryptEncryptedBookingDoc,
+  savePaymentMethodsConfigServerless,
   saveTelegramBotConfigServerless,
   setupAdminPasswordServerless,
   submitPlayerBookingServerless,
@@ -63,6 +64,7 @@ import {
   BookingStatus,
   EventCategory,
   MatchEvent,
+  PaymentAccountInfo,
   PaymentMethod,
   TelegramAccount,
   TelegramBotConfig,
@@ -200,10 +202,16 @@ export function App() {
   const [activeCategory, setActiveCategory] = useState<EventCategory>('All');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
+  const [paymentMethods, setPaymentMethods] = useState<PaymentAccountInfo[]>(
+    DEFAULT_PAYMENT_METHODS
+  );
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
   const [bookingModalOpen, setBookingModalOpen] = useState<boolean>(false);
   const [detailModalEventId, setDetailModalEventId] = useState<string | null>(null);
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('Telebirr');
+  const [bookingPlayerCount, setBookingPlayerCount] = useState<number>(1);
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(
+    DEFAULT_PAYMENT_METHODS[0].name
+  );
   const [receiptFilePreview, setReceiptFilePreview] = useState<string | null>(null);
   const [isProcessingReceipt, setIsProcessingReceipt] = useState<boolean>(false);
   const [bookingError, setBookingError] = useState<string | null>(null);
@@ -292,6 +300,7 @@ export function App() {
     setBookingPlayerPhone(isolatedProfile.phone || '');
     setSelectedEventId(null);
     setBookingModalOpen(false);
+    setBookingPlayerCount(1);
     setReceiptFilePreview(null);
     setBookingError(null);
   }, []);
@@ -363,6 +372,57 @@ export function App() {
     );
     return () => unsub();
   }, []);
+
+  const activePaymentMethods = useMemo(() => {
+    const enabled = paymentMethods.filter((m) => m.enabled);
+    return enabled.length > 0 ? enabled : paymentMethods;
+  }, [paymentMethods]);
+
+  // Real-time Firestore listener for configurable Host Admin payment methods
+  useEffect(() => {
+    const unsub = onSnapshot(
+      doc(db, 'booking_config', 'payment_methods'),
+      (snap) => {
+        if (!snap.exists()) {
+          setPaymentMethods(DEFAULT_PAYMENT_METHODS);
+          return;
+        }
+        const data = snap.data() as Record<string, unknown>;
+        const rawList = Array.isArray(data.methods) ? data.methods : [];
+        const parsed: PaymentAccountInfo[] = rawList
+          .map((item, idx) => {
+            const obj = (item || {}) as Record<string, unknown>;
+            return {
+              id: String(obj.id || `pm-${idx + 1}`),
+              name: String(obj.name || '').trim(),
+              icon: String(obj.icon || '💳').trim() || '💳',
+              accountNumber: String(obj.accountNumber || '').trim(),
+              receiver: String(obj.receiver || '').trim(),
+              note: String(obj.note || '').trim(),
+              enabled: obj.enabled !== false,
+            };
+          })
+          .filter((m) => m.name && m.accountNumber && m.receiver);
+
+        if (parsed.length > 0) {
+          setPaymentMethods(parsed);
+        }
+      },
+      (error) => {
+        handleFirestoreError(error, OperationType.GET, 'booking_config/payment_methods');
+      }
+    );
+    return () => unsub();
+  }, []);
+
+  // Ensure selected paymentMethod stays aligned with active methods
+  useEffect(() => {
+    if (activePaymentMethods.length === 0) return;
+    const stillValid = activePaymentMethods.some((m) => m.name === paymentMethod);
+    if (!stillValid) {
+      setPaymentMethod(activePaymentMethods[0].name);
+    }
+  }, [activePaymentMethods, paymentMethod]);
 
   // Persist player's passes ONLY into the active Telegram account's isolated storage bucket
   useEffect(() => {
@@ -492,8 +552,10 @@ export function App() {
         for (const nb of newlySubmittedPending) {
           try {
             const tgSuffix = nb.telegram_username ? ` (@${nb.telegram_username})` : '';
+            const countPrefix =
+              nb.player_count && nb.player_count > 1 ? `${nb.player_count} spots · ` : '';
             new Notification('⚽ New Payment Screenshot — Addis MeetUp', {
-              body: `${nb.player_name}${tgSuffix} sent ${nb.amount} ETB (${nb.payment_method}) for ${nb.match_title}`,
+              body: `${nb.player_name}${tgSuffix} sent ${countPrefix}${nb.amount} ETB (${nb.payment_method}) for ${nb.match_title}`,
             });
           } catch {
             // Ignore browser notification errors
@@ -630,7 +692,7 @@ export function App() {
     } else if (isAdminRoute) {
       document.title = 'Addis MeetUp — Host Admin';
     } else {
-      document.title = 'Addis MeetUp — Addis Ababa Football Meetup';
+      document.title = 'Addis MeetUp — Where Strangers Become Friends';
     }
   }, [isAdminRoute, isAdminUnlocked, pendingCount]);
 
@@ -746,6 +808,24 @@ export function App() {
     return null;
   };
 
+  const handleSavePaymentMethods = async (
+    updatedMethods: PaymentAccountInfo[]
+  ): Promise<string | null> => {
+    if (!adminContext) {
+      return 'Admin session is locked.';
+    }
+    const { methods: saved, error } = await savePaymentMethodsConfigServerless(
+      adminContext.inboxKey,
+      updatedMethods
+    );
+    if (error || !saved) {
+      return error || 'Could not save payment methods.';
+    }
+    setPaymentMethods(saved);
+    showToast('💳 Payment methods updated live!');
+    return null;
+  };
+
   const handleLockAdmin = () => {
     setStoredAdminInboxKey(null);
     setAdminContext(null);
@@ -819,13 +899,14 @@ export function App() {
       return;
     }
     setSelectedEventId(event.id);
+    setBookingPlayerCount(1);
     setReceiptFilePreview(null);
     setIsProcessingReceipt(false);
     setBookingError(null);
     setBookingModalOpen(true);
   };
 
-  // Player submits Telebirr / CBE transfer screenshot with verified Telegram identity directly to Firestore
+  // Player submits mobile banking transfer screenshot with verified Telegram identity directly to Firestore
   const handleClientBookingSubmit = async (
     e: React.FormEvent,
     refs: {
@@ -865,14 +946,22 @@ export function App() {
     }
 
     if (!receiptFilePreview) {
-      setBookingError('Please upload your Telebirr or CBE payment screenshot before confirming.');
+      setBookingError('Please upload your payment screenshot before confirming.');
       refs.receiptSection?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
 
     const currentCap = getMatchCapacity(selectedEvent, bookings);
     if (currentCap.isFull) {
-      setBookingError('Booking limit reached! All spots for this match are filled.');
+      setBookingError('Booking limit reached! All spots for this game are filled.');
+      return;
+    }
+
+    const requestedPlayers = Math.max(1, Math.min(20, Math.round(bookingPlayerCount)));
+    if (requestedPlayers > currentCap.spotsLeft) {
+      setBookingError(
+        `Only ${currentCap.spotsLeft} ${currentCap.spotsLeft === 1 ? 'spot is' : 'spots are'} left for this game.`
+      );
       return;
     }
 
@@ -884,6 +973,7 @@ export function App() {
         eventId: selectedEvent.id,
         playerName: cleanName,
         playerPhone: cleanPhone,
+        playerCount: requestedPlayers,
         paymentMethod,
         screenshotUrl: receiptFilePreview,
         telegramAccount,
@@ -914,9 +1004,14 @@ export function App() {
 
       setIsSubmittingBooking(false);
       setBookingModalOpen(false);
+      setBookingPlayerCount(1);
       setReceiptFilePreview(null);
       setBookingError(null);
-      showToast('⚽ Payment screenshot sent! Host has been notified to verify your spot.');
+      showToast(
+        requestedPlayers > 1
+          ? `🎟️ Receipt sent for ${requestedPlayers} spots! Host has been notified.`
+          : '🎟️ Payment screenshot sent! Host has been notified to verify your spot.'
+      );
       setCurrentView('my-tickets');
     } catch {
       setIsSubmittingBooking(false);
@@ -958,7 +1053,7 @@ export function App() {
     setLiveAdminAlerts((prev) => prev.filter((a) => a.id !== bookingId));
 
     if (newStatus === 'approved') {
-      showToast('✅ Payment Approved & player pass verified live!');
+      showToast('✅ Payment Approved & spot verified live!');
     } else if (newStatus === 'rejected') {
       showToast('❌ Payment rejected & spot reopened live.');
     }
@@ -1050,11 +1145,13 @@ export function App() {
   };
 
   const filteredEvents = useMemo(() => {
+    const q = searchQuery.toLowerCase();
     return events.filter((event) => {
       const matchesCategory = activeCategory === 'All' || event.event_type === activeCategory;
       const matchesSearch =
-        event.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        event.location.toLowerCase().includes(searchQuery.toLowerCase());
+        event.title.toLowerCase().includes(q) ||
+        event.location.toLowerCase().includes(q) ||
+        event.event_type.toLowerCase().includes(q);
       return matchesCategory && matchesSearch;
     });
   }, [events, activeCategory, searchQuery]);
@@ -1134,7 +1231,11 @@ export function App() {
                     </button>
                   </div>
                   <p className="text-sm font-extrabold text-white truncate mt-0.5 tabular-nums">
-                    {alertItem.player_name} • {alertItem.amount} ETB ({alertItem.payment_method})
+                    {alertItem.player_name} •{' '}
+                    {alertItem.player_count && alertItem.player_count > 1
+                      ? `${alertItem.player_count} spots · `
+                      : ''}
+                    {alertItem.amount} ETB ({alertItem.payment_method})
                   </p>
                   <p className="text-[11px] text-zinc-400 truncate">
                     {alertItem.match_title} • 📞 {alertItem.player_phone}
@@ -1233,8 +1334,10 @@ export function App() {
           allBookings={bookings}
           pendingCount={pendingCount}
           events={events}
+          paymentMethods={paymentMethods}
           telegramBotConfig={telegramBotConfig}
           publicClientUrl={getPublicClientUrl()}
+          onSavePaymentMethods={handleSavePaymentMethods}
           onSaveTelegramBotConfig={handleSaveTelegramBotConfig}
           onUpdatePaymentStatus={handleUpdatePaymentStatus}
           onCreateMatch={handleCreateMatch}
@@ -1325,6 +1428,7 @@ export function App() {
         {currentView === 'events' && (
           <EventsView
             events={filteredEvents}
+            allEvents={events}
             bookings={bookings}
             activeCategory={activeCategory}
             setActiveCategory={setActiveCategory}
@@ -1366,11 +1470,14 @@ export function App() {
           key={`book-${selectedEvent.id}-${telegramAccount.id}`}
           event={selectedEvent}
           bookings={bookings}
+          paymentMethods={activePaymentMethods}
           telegramAccount={telegramAccount}
           playerName={bookingPlayerName}
           setPlayerName={setBookingPlayerName}
           playerPhone={bookingPlayerPhone}
           setPlayerPhone={setBookingPlayerPhone}
+          playerCount={bookingPlayerCount}
+          setPlayerCount={setBookingPlayerCount}
           paymentMethod={paymentMethod}
           setPaymentMethod={setPaymentMethod}
           receiptFilePreview={receiptFilePreview}

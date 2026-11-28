@@ -23,6 +23,7 @@ import {
   Booking,
   BookingStatus,
   MatchEvent,
+  PaymentAccountInfo,
   PaymentMethod,
   TelegramAccount,
   TelegramBotConfig,
@@ -289,8 +290,9 @@ export async function decryptEncryptedBookingDoc(
   cache?: Map<string, DecryptedPiiFields>
 ): Promise<Booking> {
   const id = String(data.id || '');
-  const rawMethod = String(data.payment_method || 'Telebirr');
+  const rawMethod = String(data.payment_method || 'Telebirr').trim() || 'Telebirr';
   const rawStatus = String(data.status || 'pending');
+  const playerCount = Math.max(1, Math.min(20, Math.round(Number(data.player_count) || 1)));
 
   let pii = cache?.get(id);
   if (!pii) {
@@ -387,8 +389,9 @@ export async function decryptEncryptedBookingDoc(
     telegram_id: pii.telegram_id,
     telegram_username: pii.telegram_username,
     telegram_name: pii.telegram_name,
+    player_count: playerCount,
     amount: Number(data.amount) || 0,
-    payment_method: (rawMethod === 'CBE' ? 'CBE' : 'Telebirr') as PaymentMethod,
+    payment_method: rawMethod as PaymentMethod,
     status: (['pending', 'approved', 'rejected'].includes(rawStatus)
       ? rawStatus
       : 'pending') as BookingStatus,
@@ -545,6 +548,99 @@ export async function saveTelegramBotConfigServerless(
       handleFirestoreError(error, OperationType.WRITE, configPath);
     }
     return { error: 'Could not save Telegram Bot configuration.' };
+  }
+}
+
+export async function savePaymentMethodsConfigServerless(
+  inboxKey: string,
+  methods: PaymentAccountInfo[]
+): Promise<{ methods?: PaymentAccountInfo[]; error?: string }> {
+  if (!Array.isArray(methods) || methods.length < 1 || methods.length > 20) {
+    return { error: 'Please keep between 1 and 20 payment methods.' };
+  }
+
+  const sanitized: PaymentAccountInfo[] = [];
+  const seenIds = new Set<string>();
+
+  for (let i = 0; i < methods.length; i += 1) {
+    const item = methods[i];
+    const cleanName = String(item.name || '').trim().slice(0, 60);
+    const cleanAccount = String(item.accountNumber || '').trim().slice(0, 60);
+    const cleanReceiver = String(item.receiver || '').trim().slice(0, 80);
+    const cleanIcon = String(item.icon || '💳').trim().slice(0, 16) || '💳';
+    const cleanNote = String(item.note || '').trim().slice(0, 240);
+
+    if (!cleanName || !cleanAccount || !cleanReceiver) {
+      return {
+        error: 'Each payment method requires a Method Name, Account Number, and Account Holder Name.',
+      };
+    }
+
+    let cleanId = sanitizeFirestoreId(item.id || `pm-${i + 1}`, `pm-${i + 1}`).slice(0, 40);
+    if (seenIds.has(cleanId)) {
+      cleanId = sanitizeFirestoreId(`${cleanId}-${i + 1}`, `pm-${i + 1}`).slice(0, 40);
+    }
+    seenIds.add(cleanId);
+
+    sanitized.push({
+      id: cleanId,
+      name: cleanName,
+      icon: cleanIcon,
+      accountNumber: cleanAccount,
+      receiver: cleanReceiver,
+      note: cleanNote,
+      enabled: Boolean(item.enabled),
+    });
+  }
+
+  if (!sanitized.some((m) => m.enabled)) {
+    return { error: 'At least one payment method must remain enabled for players.' };
+  }
+
+  const configPath = 'booking_config/payment_methods';
+  let existingSnap;
+  try {
+    existingSnap = await getDoc(doc(db, 'booking_config', 'payment_methods'));
+  } catch (error) {
+    if (isFirestorePermissionError(error)) {
+      handleFirestoreError(error, OperationType.GET, configPath);
+    }
+    return { error: 'Could not read current payment methods configuration.' };
+  }
+
+  const opId = makeOpIdBrowser();
+  const batch = writeBatch(db);
+  batch.set(doc(db, 'admin_ops', opId), {
+    id: opId,
+    adminKey: inboxKey,
+    action: 'save_payment_methods',
+    createdAt: serverTimestamp(),
+  });
+
+  if (existingSnap.exists()) {
+    batch.update(doc(db, 'booking_config', 'payment_methods'), {
+      methods: sanitized,
+      lastAdminOpId: opId,
+      updatedAt: serverTimestamp(),
+    });
+  } else {
+    batch.set(doc(db, 'booking_config', 'payment_methods'), {
+      id: 'payment_methods',
+      methods: sanitized,
+      lastAdminOpId: opId,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  }
+
+  try {
+    await batch.commit();
+    return { methods: sanitized };
+  } catch (error) {
+    if (isFirestorePermissionError(error)) {
+      handleFirestoreError(error, OperationType.WRITE, configPath);
+    }
+    return { error: 'Could not save payment methods right now.' };
   }
 }
 
@@ -754,19 +850,21 @@ export async function submitPlayerBookingServerless(params: {
   eventId: string;
   playerName: string;
   playerPhone: string;
+  playerCount?: number;
   paymentMethod: PaymentMethod;
   screenshotUrl: string;
   telegramAccount: TelegramAccount;
 }): Promise<{ booking?: Booking; error?: string }> {
   if (!params.telegramAccount || !params.telegramAccount.id || params.telegramAccount.id <= 0) {
     return {
-      error: 'Please verify your Telegram account before booking a match.',
+      error: 'Please verify your Telegram account before booking.',
     };
   }
 
   const cleanName = params.playerName.trim().slice(0, MAX_PLAYER_NAME_LENGTH);
   const cleanPhone = params.playerPhone.trim().slice(0, MAX_PHONE_LENGTH);
   const cleanScreenshot = params.screenshotUrl.slice(0, MAX_IMAGE_LENGTH);
+  const requestedCount = Math.max(1, Math.min(20, Math.round(Number(params.playerCount) || 1)));
 
   if (!params.eventId || cleanName.length < 1 || cleanPhone.length < 3 || cleanScreenshot.length < 20) {
     return {
@@ -784,24 +882,30 @@ export async function submitPlayerBookingServerless(params: {
     if (isFirestorePermissionError(error)) {
       handleFirestoreError(error, OperationType.GET, matchPath);
     }
-    return { error: 'Could not check match availability. Please check your internet connection.' };
+    return { error: 'Could not check game availability. Please check your internet connection.' };
   }
 
   if (!matchSnap.exists()) {
-    return { error: 'This match is no longer available.' };
+    return { error: 'This game is no longer available.' };
   }
 
   const matchData = matchSnap.data() as Record<string, unknown>;
   if (matchData.visibility !== 'live') {
-    return { error: 'This match is closed.' };
+    return { error: 'This game is closed.' };
   }
 
   const totalSpots = Math.max(1, Math.round(Number(matchData.total_spots) || 10));
   const verifiedSpots = Math.max(0, Math.round(Number(matchData.verified_spots) || 0));
   const pendingSpots = Math.max(0, Math.round(Number(matchData.pending_spots) || 0));
+  const spotsLeft = Math.max(0, totalSpots - verifiedSpots - pendingSpots);
 
-  if (verifiedSpots + pendingSpots >= totalSpots) {
-    return { error: 'Booking limit reached! All spots for this match are filled.' };
+  if (spotsLeft === 0) {
+    return { error: 'Booking limit reached! All spots for this game are filled.' };
+  }
+  if (requestedCount > spotsLeft) {
+    return {
+      error: `Only ${spotsLeft} ${spotsLeft === 1 ? 'spot is' : 'spots are'} left for this game.`,
+    };
   }
 
   let channelSnap;
@@ -839,14 +943,16 @@ export async function submitPlayerBookingServerless(params: {
   const bookingId = sanitizeFirestoreId(`b-${Date.now()}-${randomHex(4)}`, 'b');
   const passId = makePassIdBrowser();
 
-  const matchTitle = String(matchData.title || 'Pickup Match').trim().slice(0, MAX_TITLE_LENGTH);
+  const matchTitle = String(matchData.title || 'Pickup Game').trim().slice(0, MAX_TITLE_LENGTH);
   const matchDate = String(matchData.date || 'Today').trim().slice(0, MAX_DATE_LENGTH);
   const matchTime = String(matchData.time || 'TBA').trim().slice(0, MAX_TIME_LENGTH);
   const matchLocation = String(matchData.location || 'Addis Ababa')
     .trim()
     .slice(0, MAX_LOCATION_LENGTH);
-  const amount = Math.max(0, Math.min(100000, Number(matchData.price) || 0));
-  const chosenMethod: PaymentMethod = params.paymentMethod === 'CBE' ? 'CBE' : 'Telebirr';
+  const unitPrice = Math.max(0, Math.min(100000, Number(matchData.price) || 0));
+  const amount = Math.max(0, Math.min(2000000, unitPrice * requestedCount));
+  const chosenMethod: PaymentMethod =
+    String(params.paymentMethod || '').trim().slice(0, 60) || 'Telebirr';
 
   const bookingPath = `booking_channels/${channelId}/bookings/${bookingId}`;
 
@@ -860,6 +966,7 @@ export async function submitPlayerBookingServerless(params: {
     match_date: matchDate,
     match_time: matchTime,
     match_location: matchLocation,
+    player_count: requestedCount,
     amount,
     payment_method: chosenMethod,
     status: 'pending',
@@ -885,6 +992,7 @@ export async function submitPlayerBookingServerless(params: {
     match_date: matchDate,
     match_time: matchTime,
     match_location: matchLocation,
+    player_count: requestedCount,
     amount,
     payment_method: chosenMethod,
     status: 'pending',
@@ -893,7 +1001,7 @@ export async function submitPlayerBookingServerless(params: {
   });
 
   batch.update(doc(db, 'matches', matchId), {
-    pending_spots: pendingSpots + 1,
+    pending_spots: pendingSpots + requestedCount,
     lastBookingId: bookingId,
     updatedAt: serverTimestamp(),
   });
@@ -928,6 +1036,7 @@ export async function submitPlayerBookingServerless(params: {
     telegram_id: String(params.telegramAccount.id),
     telegram_username: params.telegramAccount.username,
     telegram_name: tgFullName,
+    player_count: requestedCount,
     amount,
     payment_method: chosenMethod,
     status: 'pending',
@@ -947,6 +1056,7 @@ export async function updateBookingStatusServerless(
   const matchId = sanitizeFirestoreId(booking.event_id, 'match');
   const prevStatus = booking.status;
   const passId = booking.passId || '';
+  const spotCount = Math.max(1, Math.min(20, Math.round(Number(booking.player_count) || 1)));
   const opId = makeOpIdBrowser();
 
   const bookingRef = booking.channelId
@@ -964,7 +1074,7 @@ export async function updateBookingStatusServerless(
       // Archived matches are not readable via get; only live matches need spot adjustment
       matchSnap = null;
     } else {
-      return { error: 'Could not read match spot counter.' };
+      return { error: 'Could not read game spot counter.' };
     }
   }
 
@@ -997,14 +1107,14 @@ export async function updateBookingStatusServerless(
     let nextPending = Math.max(0, Math.round(Number(m.pending_spots) || 0));
 
     if (prevStatus === 'pending' && newStatus === 'approved') {
-      nextPending = Math.max(0, nextPending - 1);
-      nextVerified = Math.min(totalSpots, nextVerified + 1);
+      nextPending = Math.max(0, nextPending - spotCount);
+      nextVerified = Math.min(totalSpots, nextVerified + spotCount);
     } else if (prevStatus === 'pending' && newStatus === 'rejected') {
-      nextPending = Math.max(0, nextPending - 1);
+      nextPending = Math.max(0, nextPending - spotCount);
     } else if (prevStatus === 'approved' && newStatus === 'rejected') {
-      nextVerified = Math.max(0, nextVerified - 1);
+      nextVerified = Math.max(0, nextVerified - spotCount);
     } else if (prevStatus === 'rejected' && newStatus === 'approved') {
-      nextVerified = Math.min(totalSpots, nextVerified + 1);
+      nextVerified = Math.min(totalSpots, nextVerified + spotCount);
     }
 
     if (nextVerified + nextPending > totalSpots) {
@@ -1042,9 +1152,7 @@ export async function createMatchServerless(
   }
 
   const matchId = sanitizeFirestoreId(String(body.id || `m-${Date.now()}`), 'm');
-  const eventType = ['5-a-side', '7-a-side', 'Full Field'].includes(String(body.event_type))
-    ? String(body.event_type)
-    : '5-a-side';
+  const eventType = String(body.event_type || '').trim().slice(0, 40) || '5-a-side';
   const date = String(body.date || 'Today').trim().slice(0, MAX_DATE_LENGTH) || 'Today';
   const time =
     String(body.time || '5:30 PM - 7:00 PM').trim().slice(0, MAX_TIME_LENGTH) ||
@@ -1240,9 +1348,7 @@ export async function updateMatchDetailsServerless(
     };
   }
 
-  const eventType = ['5-a-side', '7-a-side', 'Full Field'].includes(String(updates.event_type))
-    ? String(updates.event_type)
-    : '5-a-side';
+  const eventType = String(updates.event_type || '').trim().slice(0, 40) || '5-a-side';
   const price = Math.max(0, Math.min(100000, Number(updates.price) || 0));
   const rawImage = String(updates.image_url || '').trim();
   const fallbackImage = String(

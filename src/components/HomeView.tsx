@@ -26,34 +26,24 @@ export const HomeView: React.FC<HomeViewProps> = ({
     <main className="flex-1 max-w-7xl mx-auto px-4 sm:px-6 py-10 lg:py-16 space-y-16 w-full pb-24 md:pb-16">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
         <div className="lg:col-span-7 space-y-6">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#F5A623]/12 border border-[#F5A623]/30 text-[#F5A623] text-xs font-extrabold uppercase tracking-wider">
-            <span>⚡ Addis Ababa Pickup Football</span>
-          </div>
-
           <h1 className="text-4xl sm:text-6xl font-extrabold text-white tracking-tight leading-[1.1]">
-            Play Footy Tonight. <br />
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#F5A623] via-[#FFB830] to-amber-200">
               Where Strangers Become Friends.
             </span>
           </h1>
 
-          <p className="text-zinc-400 text-base sm:text-lg max-w-xl leading-relaxed">
-            Join vetted daily pickup games across Bole, Meskel Square, Sarbet, and CMC. Pay via
-            Telebirr or CBE, attach your screenshot, and get verified immediately by the match host.
-          </p>
-
-          <div className="flex flex-wrap gap-4 pt-4">
+          <div className="flex flex-wrap gap-4 pt-2">
             <button
               onClick={() => setCurrentView('events')}
               className="px-8 py-4 rounded-2xl bg-[#F5A623] text-black font-extrabold text-sm hover:bg-[#FFB830] shadow-xl shadow-[#F5A623]/20 transition-all duration-300 transform active:scale-95 cursor-pointer tabular-nums"
             >
-              Browse All Matches ({events.length}) →
+              Browse All Games ({events.length}) →
             </button>
             <button
               onClick={() => setCurrentView('my-tickets')}
               className="px-6 py-4 rounded-2xl bg-[#14141B] text-white font-bold text-sm border border-[#2A2419] hover:border-[#F5A623]/50 transition-all duration-300 cursor-pointer"
             >
-              View My Registered Passes
+              View My Booked Spots
             </button>
           </div>
 
@@ -68,7 +58,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             </div>
             <div>
               <h4 className="text-2xl font-extrabold text-white">Daily</h4>
-              <p className="text-xs text-zinc-400">Turf &amp; 11v11 Matches</p>
+              <p className="text-xs text-zinc-400">Football, Volleyball &amp; More</p>
             </div>
           </div>
         </div>
@@ -93,7 +83,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 </div>
                 <div className="absolute bottom-0 inset-x-0 p-5 bg-gradient-to-t from-[#0D0D12] via-[#0D0D12]/80 to-transparent">
                   <p className="text-[11px] font-extrabold text-[#F5A623] uppercase tracking-wider">
-                    Featured Match
+                    Featured Game
                   </p>
                   <h3 className="text-xl font-extrabold text-white mt-0.5">
                     {featuredMatch.title}
@@ -117,7 +107,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                       : 'bg-[#F5A623] text-black hover:bg-[#FFB830] shadow-lg shadow-[#F5A623]/20 cursor-pointer active:scale-[0.98]'
                   }`}
                 >
-                  {featuredCapacity.isFull ? '🔒 Booking Closed (Full)' : 'Join Featured Match →'}
+                  {featuredCapacity.isFull ? '🔒 Booking Closed (Full)' : 'Book Spot Now →'}
                 </button>
               </div>
             </div>
@@ -125,16 +115,16 @@ export const HomeView: React.FC<HomeViewProps> = ({
             <div className="relative rounded-3xl overflow-hidden border border-[#262118] bg-[#0D0D12] shadow-2xl">
               <img
                 src="https://images.unsplash.com/photo-1518091043644-c1d4457512c6?w=900"
-                alt="Turf Football Field"
+                alt="Sports Field"
                 className="object-cover h-[400px] w-full opacity-75"
               />
               <div className="absolute inset-x-0 bottom-0 p-6 bg-gradient-to-t from-[#0D0D12] via-[#0D0D12]/90 to-transparent">
                 <span className="inline-block px-3 py-1 rounded-full bg-[#F5A623]/15 border border-[#F5A623]/30 text-[#F5A623] text-[10px] font-extrabold uppercase tracking-wider mb-2">
                   Live Schedule
                 </span>
-                <h3 className="text-xl font-extrabold text-white">Next Match Dropping Soon</h3>
+                <h3 className="text-xl font-extrabold text-white">Next Game Dropping Soon</h3>
                 <p className="text-xs text-zinc-300 mt-1">
-                  New pickup games appear here automatically as soon as the host posts them.
+                  New games appear here automatically as soon as the host posts them.
                 </p>
               </div>
             </div>
@@ -142,14 +132,14 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </div>
       </div>
 
-      {/* Live Upcoming Matches directly on Client Home Page */}
+      {/* Live Upcoming Games directly on Client Home Page */}
       {events.length > 0 && (
         <section className="space-y-6 pt-4 border-t border-[#221E15]">
           <div className="flex items-center justify-between gap-4">
             <div>
-              <h2 className="text-2xl font-extrabold text-white">Live Pickup Matches</h2>
+              <h2 className="text-2xl font-extrabold text-white">Live Games &amp; Sports</h2>
               <p className="text-xs text-zinc-400 mt-0.5">
-                Newly posted games update automatically — reserve your spot before the limit fills up.
+                Newly posted games update automatically — reserve spots for yourself or your group before they fill up.
               </p>
             </div>
             <button

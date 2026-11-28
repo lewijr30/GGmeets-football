@@ -63,7 +63,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   : 'text-zinc-400 hover:text-white'
               } py-2 transition-colors duration-200 cursor-pointer whitespace-nowrap`}
             >
-              Pickup Matches
+              Games
             </button>
             <button
               onClick={() => setCurrentView('my-tickets')}
@@ -73,7 +73,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   : 'text-zinc-400 hover:text-white'
               } py-2 flex items-center gap-1.5 transition-colors duration-200 cursor-pointer whitespace-nowrap`}
             >
-              <span>My Passes</span>
+              <span>My Spots</span>
               {myBookingsCount > 0 && (
                 <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-[#F5A623]/20 text-[#F5A623] font-bold tabular-nums">
                   {myBookingsCount}
@@ -132,8 +132,8 @@ export const Navbar: React.FC<NavbarProps> = ({
             currentView === 'events' ? 'text-[#F5A623]' : 'text-zinc-400'
           }`}
         >
-          <span className="text-lg">⚽</span>
-          <span>Matches</span>
+          <span className="text-lg">🏟️</span>
+          <span>Games</span>
         </button>
         <button
           onClick={() => setCurrentView('my-tickets')}
@@ -142,7 +142,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           }`}
         >
           <span className="text-lg">🎟️</span>
-          <span>Passes</span>
+          <span>Spots</span>
           {myBookingsCount > 0 && (
             <span className="absolute -top-1 right-2 w-2 h-2 rounded-full bg-[#F5A623]" />
           )}

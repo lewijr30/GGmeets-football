@@ -1,20 +1,23 @@
 export type AppView = 'home' | 'events' | 'my-tickets' | 'profile';
 
-export type AdminTab = 'approvals' | 'create' | 'games' | 'telegram';
+export type AdminTab = 'approvals' | 'create' | 'games' | 'payments' | 'telegram';
 
 export type ApprovalFilter = 'all' | 'pending' | 'approved' | 'rejected';
 
 export type BookingStatus = 'pending' | 'approved' | 'rejected';
 
-export type PaymentMethod = 'Telebirr' | 'CBE';
+export type PaymentMethod = string;
 
-export type EventCategory = 'All' | '5-a-side' | '7-a-side' | 'Full Field';
+export type EventCategory = string;
 
 export interface PaymentAccountInfo {
+  id: string;
+  name: string;
+  icon: string;
   accountNumber: string;
-  displayName: string;
   receiver: string;
   note: string;
+  enabled: boolean;
 }
 
 export interface TelegramAccount {
@@ -68,6 +71,7 @@ export interface Booking {
   telegram_id?: string;
   telegram_username?: string;
   telegram_name?: string;
+  player_count?: number;
   amount: number;
   payment_method: PaymentMethod;
   status: BookingStatus;

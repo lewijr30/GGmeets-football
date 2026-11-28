@@ -105,9 +105,6 @@ export const TelegramVerifyGate: React.FC<TelegramVerifyGateProps> = ({
             <h1 className="text-3xl font-extrabold tracking-tight text-white">
               Addis <span className="text-[#F5A623]">MeetUp</span>
             </h1>
-            <p className="text-xs font-bold uppercase tracking-widest text-zinc-400 mt-1">
-              Addis Ababa Pickup Football
-            </p>
           </div>
 
           {liveMatchesCount > 0 && (
@@ -131,7 +128,7 @@ export const TelegramVerifyGate: React.FC<TelegramVerifyGateProps> = ({
               Verify Your Telegram Account
             </h2>
             <p className="text-xs text-zinc-400 leading-relaxed">
-              Every Telegram account gets its own unique player profile and private match passes.
+              Every Telegram account gets its own unique player profile and private booked spots.
               Verify your Telegram account below to browse and book games.
             </p>
           </div>
@@ -243,7 +240,7 @@ export const TelegramVerifyGate: React.FC<TelegramVerifyGateProps> = ({
             </div>
             <div className="p-2 rounded-xl bg-[#14141B] border border-[#262118]">
               <p className="text-sm">🎟️</p>
-              <p className="text-[10px] font-bold text-zinc-300 mt-0.5">3. Get Pass</p>
+              <p className="text-[10px] font-bold text-zinc-300 mt-0.5">3. Get Spot</p>
             </div>
           </div>
         </div>

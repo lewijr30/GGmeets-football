@@ -131,6 +131,41 @@
         "updatedAt"
       ]
     },
+    "PaymentMethodsConfig": {
+      "title": "PaymentMethodsConfig",
+      "description": "Publicly readable payment channels configured by Host Admin for player transfers.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Singleton payment methods config identifier ('payment_methods').",
+          "enum": ["payment_methods"],
+          "maxLength": 32
+        },
+        "methods": {
+          "type": "array",
+          "description": "Bounded list of up to 20 payment accounts configured by Host Admin."
+        },
+        "lastAdminOpId": {
+          "type": "string",
+          "description": "ID of atomic AdminOp authorizing this payment configuration.",
+          "minLength": 6,
+          "maxLength": 128,
+          "pattern": "^op-[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest update."
+        }
+      },
+      "required": ["id", "methods", "lastAdminOpId", "createdAt", "updatedAt"]
+    },
     "BookingChannel": {
       "title": "BookingChannel",
       "description": "Master Gate parent document governing an encrypted booking channel subcollection.",
@@ -298,9 +333,9 @@
         },
         "event_type": {
           "type": "string",
-          "description": "Match format category.",
-          "enum": ["5-a-side", "7-a-side", "Full Field"],
-          "maxLength": 30
+          "description": "Sport or game format category (e.g. 5-a-side, Volleyball, Basketball).",
+          "minLength": 1,
+          "maxLength": 40
         },
         "date": {
           "type": "string",
@@ -463,13 +498,17 @@
         },
         "amount": {
           "type": "number",
-          "description": "Payment amount in ETB."
+          "description": "Total payment amount in ETB (unit price multiplied by player_count)."
+        },
+        "player_count": {
+          "type": "number",
+          "description": "Number of players / spots included in this booking (1-20)."
         },
         "payment_method": {
           "type": "string",
-          "description": "Mobile banking channel used.",
-          "enum": ["Telebirr", "CBE"],
-          "maxLength": 20
+          "description": "Mobile banking or payment channel used.",
+          "minLength": 1,
+          "maxLength": 60
         },
         "status": {
           "type": "string",
@@ -634,10 +673,13 @@
         "amount": {
           "type": "number"
         },
+        "player_count": {
+          "type": "number"
+        },
         "payment_method": {
           "type": "string",
-          "enum": ["Telebirr", "CBE"],
-          "maxLength": 20
+          "minLength": 1,
+          "maxLength": 60
         },
         "status": {
           "type": "string",
@@ -743,13 +785,17 @@
         },
         "amount": {
           "type": "number",
-          "description": "Payment amount in ETB."
+          "description": "Total payment amount in ETB."
+        },
+        "player_count": {
+          "type": "number",
+          "description": "Number of players / spots reserved by this pass."
         },
         "payment_method": {
           "type": "string",
-          "description": "Mobile banking channel used.",
-          "enum": ["Telebirr", "CBE"],
-          "maxLength": 20
+          "description": "Payment channel used.",
+          "minLength": 1,
+          "maxLength": 60
         },
         "status": {
           "type": "string",
@@ -798,7 +844,7 @@
     },
     "/booking_config/{channelConfigId}": {
       "schema": { "$ref": "#/entities/PublicChannel" },
-      "description": "Singleton public RSA-OAEP-2048 encryption channel and TelegramBotConfig descriptors (list forbidden)."
+      "description": "Singleton public RSA-OAEP-2048 encryption channel, TelegramBotConfig, and PaymentMethodsConfig descriptors (list forbidden)."
     },
     "/booking_channels/{channelId}": {
       "schema": { "$ref": "#/entities/BookingChannel" },

@@ -144,7 +144,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 Unique Telegram ID: <span className="font-mono">#{telegramAccount.id}</span>
               </p>
               <p className="text-[10px] text-zinc-500">
-                Your profile &amp; passes are isolated to this Telegram account.
+                Your profile &amp; booked spots are isolated to this Telegram account.
               </p>
             </div>
             <button

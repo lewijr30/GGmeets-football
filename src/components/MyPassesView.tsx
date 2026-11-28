@@ -21,9 +21,9 @@ export const MyPassesView: React.FC<MyPassesViewProps> = ({
     <main className="flex-1 max-w-4xl mx-auto px-4 sm:px-6 py-10 w-full pb-24 md:pb-12">
       <div className="flex items-center justify-between gap-3 mb-8 flex-wrap">
         <div>
-          <h2 className="text-3xl font-extrabold text-white tracking-tight">My Match Passes</h2>
+          <h2 className="text-3xl font-extrabold text-white tracking-tight">My Spots</h2>
           <p className="text-zinc-400 text-xs sm:text-sm mt-1">
-            Private passes for{' '}
+            Booked spots for{' '}
             <span className="font-mono font-bold text-[#2AABEE]">
               ✈️ {formatTelegramBadge(telegramAccount)}
             </span>{' '}
@@ -35,25 +35,25 @@ export const MyPassesView: React.FC<MyPassesViewProps> = ({
           onClick={() => setCurrentView('events')}
           className="px-4 py-2 bg-[#14141B] hover:border-[#F5A623]/50 text-zinc-200 border border-[#2A2419] rounded-xl text-xs font-bold cursor-pointer transition"
         >
-          + Join Another
+          + Book Another Spot
         </button>
       </div>
 
       {bookings.length === 0 ? (
         <div className="p-12 text-center bg-[#0D0D12] rounded-3xl border border-[#262118] space-y-4">
           <div className="text-5xl">🎟️</div>
-          <h3 className="text-xl font-bold text-white">No Match Passes Yet</h3>
+          <h3 className="text-xl font-bold text-white">No Spots Booked Yet</h3>
           <p className="text-zinc-400 text-xs max-w-sm mx-auto">
             No bookings have been made with{' '}
             <span className="font-mono text-[#2AABEE]">{formatTelegramBadge(telegramAccount)}</span>{' '}
-            yet. Browse matches and reserve your spot.
+            yet. Browse games and reserve your spot.
           </p>
           <button
             type="button"
             onClick={() => setCurrentView('events')}
             className="px-6 py-3 rounded-xl bg-[#F5A623] text-black font-extrabold text-xs uppercase cursor-pointer hover:bg-[#FFB830] shadow-lg shadow-[#F5A623]/20 transition"
           >
-            View Matches
+            View Games
           </button>
         </div>
       ) : (
@@ -63,6 +63,7 @@ export const MyPassesView: React.FC<MyPassesViewProps> = ({
             const matchDate = b.match_date || linkedEvent?.date || 'Scheduled';
             const matchTime = b.match_time || linkedEvent?.time || 'TBA';
             const matchLocation = b.match_location || linkedEvent?.location || 'Addis Ababa';
+            const playerCount = Math.max(1, Number(b.player_count) || 1);
             const tgLabel = b.telegram_username
               ? `@${b.telegram_username.replace(/^@+/, '')}`
               : b.telegram_id
@@ -86,7 +87,7 @@ export const MyPassesView: React.FC<MyPassesViewProps> = ({
                       }`}
                     >
                       {b.status === 'approved'
-                        ? '✓ Verified Match Pass'
+                        ? `✓ Verified ${playerCount === 1 ? 'Spot' : `${playerCount} Spots`}`
                         : b.status === 'rejected'
                           ? '✕ Payment Rejected'
                           : '⏳ Receipt Sent • Pending Host Approval'}
@@ -102,8 +103,11 @@ export const MyPassesView: React.FC<MyPassesViewProps> = ({
                     📅 {matchDate} • {matchTime} • 📍 {matchLocation}
                   </p>
                   <p className="text-xs text-zinc-300 tabular-nums">
-                    Player: <strong className="text-white">{b.player_name}</strong> • Fee:{' '}
-                    <strong className="text-[#F5A623]">{b.amount} ETB</strong> via{' '}
+                    Lead Player: <strong className="text-white">{b.player_name}</strong> • Players:{' '}
+                    <strong className="text-white">
+                      {playerCount} {playerCount === 1 ? 'Spot' : 'Spots'}
+                    </strong>{' '}
+                    • Total Fee: <strong className="text-[#F5A623]">{b.amount} ETB</strong> via{' '}
                     {b.payment_method}
                   </p>
                 </div>

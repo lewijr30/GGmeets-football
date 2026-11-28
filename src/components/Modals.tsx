@@ -1,18 +1,27 @@
 import React, { useRef } from 'react';
-import { PAYMENT_INFO } from '../constants/data';
+import { DEFAULT_PAYMENT_METHODS } from '../constants/data';
 import { formatTelegramBadge } from '../lib/telegramAuth';
-import { Booking, MatchEvent, PaymentMethod, TelegramAccount } from '../types';
+import {
+  Booking,
+  MatchEvent,
+  PaymentAccountInfo,
+  PaymentMethod,
+  TelegramAccount,
+} from '../types';
 import { getMatchCapacity } from '../utils/capacity';
 import { SpotTracker } from './SpotTracker';
 
 interface BookingModalProps {
   event: MatchEvent;
   bookings: Booking[];
+  paymentMethods: PaymentAccountInfo[];
   telegramAccount: TelegramAccount;
   playerName: string;
   setPlayerName: (val: string) => void;
   playerPhone: string;
   setPlayerPhone: (val: string) => void;
+  playerCount: number;
+  setPlayerCount: (count: number) => void;
   paymentMethod: PaymentMethod;
   setPaymentMethod: (method: PaymentMethod) => void;
   receiptFilePreview: string | null;
@@ -37,11 +46,14 @@ interface BookingModalProps {
 export const BookingModal: React.FC<BookingModalProps> = ({
   event,
   bookings,
+  paymentMethods,
   telegramAccount,
   playerName,
   setPlayerName,
   playerPhone,
   setPlayerPhone,
+  playerCount,
+  setPlayerCount,
   paymentMethod,
   setPaymentMethod,
   receiptFilePreview,
@@ -55,8 +67,15 @@ export const BookingModal: React.FC<BookingModalProps> = ({
   isSubmitting,
   onClose,
 }) => {
-  const paymentMethods: PaymentMethod[] = ['Telebirr', 'CBE'];
   const capacity = getMatchCapacity(event, bookings);
+  const availableMethods =
+    paymentMethods.length > 0 ? paymentMethods : DEFAULT_PAYMENT_METHODS;
+  const selectedMethodInfo =
+    availableMethods.find((m) => m.name === paymentMethod) || availableMethods[0];
+
+  const maxPlayers = Math.max(1, Math.min(20, capacity.spotsLeft));
+  const safePlayerCount = Math.max(1, Math.min(maxPlayers, Math.round(playerCount || 1)));
+  const totalFeeAmount = Math.max(0, Number(event.price) || 0) * safePlayerCount;
 
   const nameInputRef = useRef<HTMLInputElement | null>(null);
   const phoneInputRef = useRef<HTMLInputElement | null>(null);
@@ -68,7 +87,9 @@ export const BookingModal: React.FC<BookingModalProps> = ({
         <div className="flex justify-between items-start border-b border-[#221E15] pb-4">
           <div>
             <h4 className="font-extrabold text-xl text-white">Confirm Spot Registration</h4>
-            <p className="text-xs text-[#F5A623] font-semibold mt-0.5">{event.title}</p>
+            <p className="text-xs text-[#F5A623] font-semibold mt-0.5">
+              {event.title} · {event.event_type}
+            </p>
             <p className="text-xs text-zinc-400">
               📅 {event.date} • {event.time}
             </p>
@@ -92,7 +113,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
               🔒 Booking Limit Reached ({capacity.totalSpots}/{capacity.totalSpots})
             </p>
             <p className="text-xs text-zinc-300">
-              All spots for this match have been filled and new bookings are closed.
+              All spots for this game have been filled and new bookings are closed.
             </p>
             <button
               type="button"
@@ -130,11 +151,59 @@ export const BookingModal: React.FC<BookingModalProps> = ({
               </span>
             </div>
 
-            <div className="bg-[#14141B] p-4 rounded-2xl flex justify-between items-center border border-[#2A2419]">
-              <span className="text-xs text-zinc-300 font-semibold">Amount to Pay:</span>
-              <span className="text-[#F5A623] font-black text-lg tabular-nums">
-                {event.price} ETB
-              </span>
+            {/* Number of Players Selector + Total Fee Amount Calculation */}
+            <div className="bg-[#14141B] p-4 rounded-2xl border border-[#2A2419] space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <span className="text-xs font-extrabold text-white block">
+                    Number of Players
+                  </span>
+                  <span className="text-[11px] text-zinc-400 tabular-nums">
+                    {event.price} ETB per player · {capacity.spotsLeft} spot
+                    {capacity.spotsLeft === 1 ? '' : 's'} left
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 bg-[#0D0D12] border border-[#2A2419] rounded-xl p-1">
+                  <button
+                    type="button"
+                    disabled={safePlayerCount <= 1}
+                    onClick={() => {
+                      setPlayerCount(Math.max(1, safePlayerCount - 1));
+                      onClearError();
+                    }}
+                    className="w-8 h-8 rounded-lg bg-[#1C1914] hover:bg-[#2B251B] disabled:opacity-40 text-white font-black text-sm cursor-pointer disabled:cursor-not-allowed transition"
+                  >
+                    −
+                  </button>
+                  <span className="min-w-[2.25rem] text-center text-sm font-black text-white tabular-nums">
+                    {safePlayerCount}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={safePlayerCount >= maxPlayers}
+                    onClick={() => {
+                      setPlayerCount(Math.min(maxPlayers, safePlayerCount + 1));
+                      onClearError();
+                    }}
+                    className="w-8 h-8 rounded-lg bg-[#1C1914] hover:bg-[#2B251B] disabled:opacity-40 text-white font-black text-sm cursor-pointer disabled:cursor-not-allowed transition"
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
+
+              <div className="pt-2.5 border-t border-[#221E15] flex items-center justify-between gap-3">
+                <div className="text-xs text-zinc-300 tabular-nums">
+                  <span className="font-semibold">Total Fee Amount</span>
+                  <span className="text-zinc-400 ml-1.5">
+                    ({event.price} × {safePlayerCount}{' '}
+                    {safePlayerCount === 1 ? 'player' : 'players'})
+                  </span>
+                </div>
+                <span className="text-[#F5A623] font-black text-xl tabular-nums shrink-0">
+                  {totalFeeAmount} ETB
+                </span>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -176,48 +245,53 @@ export const BookingModal: React.FC<BookingModalProps> = ({
 
             <div>
               <label className="text-xs font-bold uppercase text-zinc-400 block mb-2">
-                Choose Mobile Banking
+                Choose Payment Method
               </label>
-              <div className="grid grid-cols-2 gap-3">
-                {paymentMethods.map((m) => (
+              <div className="grid grid-cols-2 gap-2.5">
+                {availableMethods.map((m) => (
                   <button
                     type="button"
-                    key={m}
-                    onClick={() => setPaymentMethod(m)}
-                    className={`py-3 rounded-2xl text-xs font-extrabold border transition cursor-pointer ${
-                      paymentMethod === m
+                    key={m.id}
+                    onClick={() => setPaymentMethod(m.name)}
+                    className={`py-3 px-3 rounded-2xl text-xs font-extrabold border transition cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap truncate ${
+                      selectedMethodInfo.name === m.name
                         ? 'bg-[#F5A623]/20 border-[#F5A623] text-[#F5A623]'
                         : 'bg-[#14141B] border-[#2A2419] text-zinc-400 hover:text-white'
                     }`}
                   >
-                    {m === 'Telebirr' ? '📱 Telebirr' : '🏦 CBE / CBE Birr'}
+                    <span>{m.icon}</span>
+                    <span className="truncate">{m.name}</span>
                   </button>
                 ))}
               </div>
 
               <div className="p-4 rounded-2xl bg-[#14141B] border border-[#2A2419] mt-3 space-y-2">
-                <div className="flex justify-between items-center">
-                  <div>
-                    <p className="text-[10px] uppercase font-bold text-zinc-400">Transfer To:</p>
-                    <p className="font-mono text-white text-base font-bold">
-                      {PAYMENT_INFO[paymentMethod].displayName}
+                <div className="flex justify-between items-center gap-2">
+                  <div className="min-w-0">
+                    <p className="text-[10px] uppercase font-bold text-zinc-400">
+                      Transfer {totalFeeAmount} ETB To ({selectedMethodInfo.name}):
+                    </p>
+                    <p className="font-mono text-white text-base font-bold break-all">
+                      {selectedMethodInfo.accountNumber}
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() =>
-                      onCopyText(PAYMENT_INFO[paymentMethod].accountNumber, paymentMethod)
+                      onCopyText(selectedMethodInfo.accountNumber, selectedMethodInfo.name)
                     }
-                    className="px-3 py-1.5 bg-[#F5A623] hover:bg-[#FFB830] text-black font-extrabold text-xs rounded-xl transition cursor-pointer"
+                    className="px-3 py-1.5 bg-[#F5A623] hover:bg-[#FFB830] text-black font-extrabold text-xs rounded-xl transition cursor-pointer shrink-0 whitespace-nowrap"
                   >
                     Copy Number
                   </button>
                 </div>
                 <p className="text-[11px] text-zinc-400 pt-1 border-t border-[#221E15]">
                   Account Holder:{' '}
-                  <strong className="text-zinc-200">{PAYMENT_INFO[paymentMethod].receiver}</strong>
+                  <strong className="text-zinc-200">{selectedMethodInfo.receiver}</strong>
                 </p>
-                <p className="text-[11px] text-zinc-400">{PAYMENT_INFO[paymentMethod].note}</p>
+                {selectedMethodInfo.note && (
+                  <p className="text-[11px] text-zinc-400">{selectedMethodInfo.note}</p>
+                )}
               </div>
             </div>
 
@@ -272,7 +346,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                     <>
                       <span className="text-3xl mb-1">📤</span>
                       <span className="text-xs font-bold text-zinc-200">
-                        Tap here to upload Telebirr / CBE screenshot
+                        Tap here to upload your {selectedMethodInfo.name} screenshot
                       </span>
                       <span className="text-[10px] text-zinc-500 mt-0.5">
                         JPG, PNG, or WebP receipt screenshot
@@ -299,13 +373,15 @@ export const BookingModal: React.FC<BookingModalProps> = ({
             <button
               type="submit"
               disabled={isSubmitting || isProcessingReceipt}
-              className="w-full py-4 rounded-2xl bg-[#F5A623] text-black font-extrabold text-xs uppercase hover:bg-[#FFB830] shadow-xl shadow-[#F5A623]/20 transition cursor-pointer disabled:opacity-60 active:scale-[0.98]"
+              className="w-full py-4 rounded-2xl bg-[#F5A623] text-black font-extrabold text-xs uppercase hover:bg-[#FFB830] shadow-xl shadow-[#F5A623]/20 transition cursor-pointer disabled:opacity-60 active:scale-[0.98] tabular-nums"
             >
               {isProcessingReceipt
                 ? 'Preparing Screenshot...'
                 : isSubmitting
                   ? 'Sending Receipt to Host...'
-                  : 'Send Receipt & Confirm Spot'}
+                  : `Send Receipt (${totalFeeAmount} ETB · ${safePlayerCount} ${
+                      safePlayerCount === 1 ? 'Spot' : 'Spots'
+                    })`}
             </button>
           </form>
         )}
@@ -391,7 +467,7 @@ export const DetailModal: React.FC<DetailModalProps> = ({
                   : 'bg-[#F5A623] text-black hover:bg-[#FFB830] cursor-pointer'
               }`}
             >
-              {capacity.isFull ? '🔒 Limit Reached' : 'Join Game'}
+              {capacity.isFull ? '🔒 Limit Reached' : 'Book Spot'}
             </button>
           </div>
         </div>
@@ -415,6 +491,8 @@ export const ReceiptZoomModal: React.FC<ReceiptZoomModalProps> = ({
   onReject,
   onClose,
 }) => {
+  const spotCount = Math.max(1, Number(booking?.player_count) || 1);
+
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-black/90 backdrop-blur-md animate-backdrop-in">
       <div className="relative max-w-2xl w-full bg-[#0D0D12] p-5 rounded-3xl border border-[#262118] space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto animate-modal-in">
@@ -428,7 +506,10 @@ export const ReceiptZoomModal: React.FC<ReceiptZoomModalProps> = ({
                 <p className="text-xs text-zinc-300 tabular-nums">
                   <strong className="text-white">{booking.player_name}</strong> • 📞{' '}
                   <span className="font-mono">{booking.player_phone}</span> •{' '}
-                  <span className="text-[#F5A623] font-extrabold">{booking.amount} ETB</span> via{' '}
+                  <span className="font-bold text-white">
+                    {spotCount} {spotCount === 1 ? 'Spot' : 'Spots'}
+                  </span>{' '}
+                  • <span className="text-[#F5A623] font-extrabold">{booking.amount} ETB</span> via{' '}
                   {booking.payment_method}
                 </p>
                 {(booking.telegram_username || booking.telegram_id) && (
@@ -472,8 +553,8 @@ export const ReceiptZoomModal: React.FC<ReceiptZoomModalProps> = ({
 
         {booking && booking.status === 'pending' && onApprove && onReject && (
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2 border-t border-[#221E15]">
-            <span className="text-xs text-[#FFB830] font-bold">
-              ⏳ Match: {booking.match_title}
+            <span className="text-xs text-[#FFB830] font-bold tabular-nums">
+              ⏳ Game: {booking.match_title} ({spotCount} {spotCount === 1 ? 'spot' : 'spots'})
             </span>
             <div className="flex gap-2.5">
               <button
@@ -484,7 +565,7 @@ export const ReceiptZoomModal: React.FC<ReceiptZoomModalProps> = ({
                 }}
                 className="flex-1 sm:flex-initial px-5 py-2.5 rounded-xl bg-[#F5A623] hover:bg-[#FFB830] text-black font-extrabold text-xs cursor-pointer transition"
               >
-                Approve Spot ✓
+                Approve {spotCount === 1 ? 'Spot' : `${spotCount} Spots`} ✓
               </button>
               <button
                 type="button"
@@ -518,7 +599,7 @@ export const DeleteMatchModal: React.FC<DeleteMatchModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-backdrop-in">
       <div className="bg-[#0D0D12] border border-[#262118] w-full max-w-sm rounded-3xl p-6 space-y-4 shadow-2xl animate-modal-in">
-        <h4 className="font-extrabold text-lg text-white">Remove Match Listing?</h4>
+        <h4 className="font-extrabold text-lg text-white">Remove Game Listing?</h4>
         <p className="text-xs text-zinc-400 leading-relaxed">
           Are you sure you want to remove <strong className="text-white">{event.title}</strong>?
         </p>
@@ -535,7 +616,7 @@ export const DeleteMatchModal: React.FC<DeleteMatchModalProps> = ({
             onClick={onConfirm}
             className="px-4 py-2 rounded-xl bg-red-500 text-white font-extrabold text-xs hover:bg-red-600 cursor-pointer transition"
           >
-            Remove Match
+            Remove Game
           </button>
         </div>
       </div>

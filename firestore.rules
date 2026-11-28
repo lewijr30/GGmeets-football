@@ -74,7 +74,11 @@ service cloud.firestore {
         !exists(/databases/$(database)/documents/booking_channels/$(channelId)/bookings/$(bookingId)) &&
         existsAfter(/databases/$(database)/documents/booking_channels/$(channelId)/bookings/$(bookingId)) &&
         getAfter(/databases/$(database)/documents/booking_channels/$(channelId)/bookings/$(bookingId)).data.event_id == matchId &&
-        getAfter(/databases/$(database)/documents/booking_channels/$(channelId)/bookings/$(bookingId)).data.status == 'pending';
+        getAfter(/databases/$(database)/documents/booking_channels/$(channelId)/bookings/$(bookingId)).data.status == 'pending' &&
+        'player_count' in getAfter(/databases/$(database)/documents/booking_channels/$(channelId)/bookings/$(bookingId)).data &&
+        getAfter(/databases/$(database)/documents/booking_channels/$(channelId)/bookings/$(bookingId)).data.player_count is int &&
+        getAfter(/databases/$(database)/documents/booking_channels/$(channelId)/bookings/$(bookingId)).data.player_count >= 1 &&
+        getAfter(/databases/$(database)/documents/booking_channels/$(channelId)/bookings/$(bookingId)).data.player_count <= 20;
     }
 
     // Schema Validation Blueprint: AdminLock
@@ -130,8 +134,47 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    // Schema Validation Blueprint: PaymentMethodsConfig entry & container
+    function isValidPaymentMethodEntry(item) {
+      return item is map &&
+        item.keys().hasAll(['id', 'name', 'icon', 'accountNumber', 'receiver', 'note', 'enabled']) &&
+        item.keys().hasOnly(['id', 'name', 'icon', 'accountNumber', 'receiver', 'note', 'enabled']) &&
+        item.id is string && item.id.size() >= 1 && item.id.size() <= 40 &&
+        item.name is string && item.name.size() >= 1 && item.name.size() <= 60 &&
+        item.icon is string && item.icon.size() >= 1 && item.icon.size() <= 16 &&
+        item.accountNumber is string && item.accountNumber.size() >= 1 && item.accountNumber.size() <= 60 &&
+        item.receiver is string && item.receiver.size() >= 1 && item.receiver.size() <= 80 &&
+        item.note is string && item.note.size() <= 240 &&
+        item.enabled is bool;
+    }
+
+    function isValidPaymentMethodsConfig(data) {
+      return data.keys().hasAll([
+          'id',
+          'methods',
+          'lastAdminOpId',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id',
+          'methods',
+          'lastAdminOpId',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.id is string && data.id.size() <= 32 && data.id == 'payment_methods' &&
+        data.methods is list && data.methods.size() >= 1 && data.methods.size() <= 20 &&
+        isValidPaymentMethodEntry(data.methods[0]) &&
+        isValidOpId(data.lastAdminOpId) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     function isValidBookingConfigDoc(data) {
-      return isValidPublicChannel(data) || isValidTelegramBotConfig(data);
+      return isValidPublicChannel(data) ||
+        isValidTelegramBotConfig(data) ||
+        isValidPaymentMethodsConfig(data);
     }
 
     // Schema Validation Blueprint: BookingChannel (Master Gate Parent)
@@ -221,8 +264,7 @@ service cloud.firestore {
         ]) &&
         isValidId(data.id) &&
         data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
-        data.event_type is string && data.event_type.size() <= 30 &&
-        data.event_type in ['5-a-side', '7-a-side', 'Full Field'] &&
+        data.event_type is string && data.event_type.size() >= 1 && data.event_type.size() <= 40 &&
         data.date is string && data.date.size() >= 1 && data.date.size() <= 60 &&
         data.time is string && data.time.size() >= 1 && data.time.size() <= 60 &&
         data.location is string && data.location.size() >= 1 && data.location.size() <= 160 &&
@@ -277,6 +319,7 @@ service cloud.firestore {
           'match_time',
           'match_location',
           'amount',
+          'player_count',
           'payment_method',
           'status',
           'wrappedKey',
@@ -300,9 +343,9 @@ service cloud.firestore {
         data.match_date is string && data.match_date.size() >= 1 && data.match_date.size() <= 60 &&
         data.match_time is string && data.match_time.size() >= 1 && data.match_time.size() <= 60 &&
         data.match_location is string && data.match_location.size() >= 1 && data.match_location.size() <= 160 &&
-        data.amount is number && data.amount >= 0 && data.amount <= 100000 &&
-        data.payment_method is string && data.payment_method.size() <= 20 &&
-        data.payment_method in ['Telebirr', 'CBE'] &&
+        data.amount is number && data.amount >= 0 && data.amount <= 2000000 &&
+        (!('player_count' in data) || (data.player_count is int && data.player_count >= 1 && data.player_count <= 20)) &&
+        data.payment_method is string && data.payment_method.size() >= 1 && data.payment_method.size() <= 60 &&
         data.status is string && data.status.size() <= 20 &&
         data.status in ['pending', 'approved', 'rejected'] &&
         data.wrappedKey is string && data.wrappedKey.size() >= 100 && data.wrappedKey.size() <= 1024 &&
@@ -353,6 +396,7 @@ service cloud.firestore {
           'player_name',
           'player_phone',
           'amount',
+          'player_count',
           'payment_method',
           'status',
           'screenshot_url',
@@ -370,9 +414,9 @@ service cloud.firestore {
         data.match_location is string && data.match_location.size() >= 1 && data.match_location.size() <= 160 &&
         data.player_name is string && data.player_name.size() >= 1 && data.player_name.size() <= 80 &&
         data.player_phone is string && data.player_phone.size() >= 3 && data.player_phone.size() <= 30 &&
-        data.amount is number && data.amount >= 0 && data.amount <= 100000 &&
-        data.payment_method is string && data.payment_method.size() <= 20 &&
-        data.payment_method in ['Telebirr', 'CBE'] &&
+        data.amount is number && data.amount >= 0 && data.amount <= 2000000 &&
+        (!('player_count' in data) || (data.player_count is int && data.player_count >= 1 && data.player_count <= 20)) &&
+        data.payment_method is string && data.payment_method.size() >= 1 && data.payment_method.size() <= 60 &&
         data.status is string && data.status.size() <= 20 &&
         data.status in ['pending', 'approved', 'rejected'] &&
         data.screenshot_url is string && data.screenshot_url.size() >= 10 && data.screenshot_url.size() <= 700000 &&
@@ -407,6 +451,7 @@ service cloud.firestore {
           'match_time',
           'match_location',
           'amount',
+          'player_count',
           'payment_method',
           'status',
           'lastAdminOpId',
@@ -421,9 +466,9 @@ service cloud.firestore {
         data.match_date is string && data.match_date.size() >= 1 && data.match_date.size() <= 60 &&
         data.match_time is string && data.match_time.size() >= 1 && data.match_time.size() <= 60 &&
         data.match_location is string && data.match_location.size() >= 1 && data.match_location.size() <= 160 &&
-        data.amount is number && data.amount >= 0 && data.amount <= 100000 &&
-        data.payment_method is string && data.payment_method.size() <= 20 &&
-        data.payment_method in ['Telebirr', 'CBE'] &&
+        data.amount is number && data.amount >= 0 && data.amount <= 2000000 &&
+        (!('player_count' in data) || (data.player_count is int && data.player_count >= 1 && data.player_count <= 20)) &&
+        data.payment_method is string && data.payment_method.size() >= 1 && data.payment_method.size() <= 60 &&
         data.status is string && data.status.size() <= 20 &&
         data.status in ['pending', 'approved', 'rejected'] &&
         (!('lastAdminOpId' in data) || isValidOpId(data.lastAdminOpId)) &&
@@ -441,9 +486,11 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
-    // Singleton Public Descriptors: RSA-OAEP-2048 Channel & Non-Secret Telegram Bot Config (List Forbidden)
+    // Singleton Public Descriptors: RSA-OAEP-2048 Channel, Telegram Bot Config & Payment Methods (List Forbidden)
     match /booking_config/{channelConfigId} {
-      allow get: if channelConfigId == 'public_channel' || channelConfigId == 'telegram_bot';
+      allow get: if channelConfigId == 'public_channel' ||
+        channelConfigId == 'telegram_bot' ||
+        channelConfigId == 'payment_methods';
       allow list: if false;
 
       allow create: if (
@@ -456,6 +503,11 @@ service cloud.firestore {
             channelConfigId == 'telegram_bot' &&
             isValidTelegramBotConfig(incoming()) &&
             incoming().id == 'telegram_bot'
+          ) ||
+          (
+            channelConfigId == 'payment_methods' &&
+            isValidPaymentMethodsConfig(incoming()) &&
+            incoming().id == 'payment_methods'
           )
         ) &&
         incoming().createdAt == request.time &&
@@ -487,6 +539,17 @@ service cloud.firestore {
               'botUsername',
               'botName',
               'enabled',
+              'lastAdminOpId',
+              'updatedAt'
+            ]) &&
+            isAuthorizedAdminWrite(incoming().lastAdminOpId)
+          ) ||
+          // Action 3: Update Host Admin payment methods configuration
+          (
+            channelConfigId == 'payment_methods' &&
+            isValidPaymentMethodsConfig(incoming()) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'methods',
               'lastAdminOpId',
               'updatedAt'
             ]) &&
@@ -540,6 +603,10 @@ service cloud.firestore {
           isValidEncryptedBooking(incoming()) &&
           'ivTg' in incoming() &&
           'encTg' in incoming() &&
+          'player_count' in incoming() &&
+          incoming().player_count is int &&
+          incoming().player_count >= 1 &&
+          incoming().player_count <= 20 &&
           incoming().id == bookingId &&
           incoming().channelId == channelId &&
           incoming().status == 'pending' &&
@@ -550,12 +617,13 @@ service cloud.firestore {
           get(/databases/$(database)/documents/booking_channels/$(channelId)).data.active == true &&
           exists(/databases/$(database)/documents/matches/$(incoming().event_id)) &&
           get(/databases/$(database)/documents/matches/$(incoming().event_id)).data.visibility == 'live' &&
+          incoming().amount == get(/databases/$(database)/documents/matches/$(incoming().event_id)).data.price * incoming().player_count &&
           !exists(/databases/$(database)/documents/booking_passes/$(incoming().passId)) &&
           existsAfter(/databases/$(database)/documents/booking_passes/$(incoming().passId)) &&
           getAfter(/databases/$(database)/documents/booking_passes/$(incoming().passId)).data.bookingId == bookingId &&
           getAfter(/databases/$(database)/documents/matches/$(incoming().event_id)).data.lastBookingId == bookingId &&
           getAfter(/databases/$(database)/documents/matches/$(incoming().event_id)).data.pending_spots ==
-            get(/databases/$(database)/documents/matches/$(incoming().event_id)).data.pending_spots + 1;
+            get(/databases/$(database)/documents/matches/$(incoming().event_id)).data.pending_spots + incoming().player_count;
 
         allow update: if isValidEncryptedBooking(incoming()) &&
           isValidChannelId(channelId) &&
@@ -681,14 +749,15 @@ service cloud.firestore {
               'lastBookingId',
               'updatedAt'
             ]) &&
-            incoming().pending_spots == existing().pending_spots + 1 &&
             (incoming().verified_spots + incoming().pending_spots) <= incoming().total_spots &&
             exists(/databases/$(database)/documents/booking_config/public_channel) &&
             isPairedPlayerBookingClaim(
               matchId,
               incoming().lastBookingId,
               get(/databases/$(database)/documents/booking_config/public_channel).data.channelId
-            )
+            ) &&
+            incoming().pending_spots == existing().pending_spots +
+              getAfter(/databases/$(database)/documents/booking_channels/$(get(/databases/$(database)/documents/booking_config/public_channel).data.channelId)/bookings/$(incoming().lastBookingId)).data.player_count
           )
         );
 

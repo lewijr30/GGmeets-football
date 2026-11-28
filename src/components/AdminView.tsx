@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { SPORT_FORMAT_OPTIONS } from '../constants/data';
 import { verifyBotTokenAndSetupMiniApp } from '../lib/telegramAuth';
 import {
   AdminTab,
@@ -6,6 +7,7 @@ import {
   Booking,
   BookingStatus,
   MatchEvent,
+  PaymentAccountInfo,
   TelegramBotConfig,
 } from '../types';
 import { getMatchCapacity } from '../utils/capacity';
@@ -32,8 +34,10 @@ interface AdminViewProps {
   allBookings: Booking[];
   pendingCount: number;
   events: MatchEvent[];
+  paymentMethods: PaymentAccountInfo[];
   telegramBotConfig: TelegramBotConfig | null;
   publicClientUrl: string;
+  onSavePaymentMethods: (methods: PaymentAccountInfo[]) => Promise<string | null>;
   onSaveTelegramBotConfig: (config: TelegramBotConfig) => Promise<string | null>;
   onUpdatePaymentStatus: (bookingId: string, eventId: string, newStatus: BookingStatus) => void;
   onCreateMatch: (match: MatchEvent) => Promise<void>;
@@ -89,8 +93,10 @@ export const AdminView: React.FC<AdminViewProps> = ({
   allBookings,
   pendingCount,
   events,
+  paymentMethods,
   telegramBotConfig,
   publicClientUrl,
+  onSavePaymentMethods,
   onSaveTelegramBotConfig,
   onUpdatePaymentStatus,
   onCreateMatch,
@@ -100,9 +106,10 @@ export const AdminView: React.FC<AdminViewProps> = ({
   onInspectReceipt,
   onFileUpload,
 }) => {
-  // Post Match Form State
+  // Post Game Form State
   const [title, setTitle] = useState('');
   const [eventType, setEventType] = useState('5-a-side');
+  const [customSport, setCustomSport] = useState('');
   const [price, setPrice] = useState('150');
   const [date, setDate] = useState('Today');
   const [time, setTime] = useState('5:30 PM - 7:00 PM');
@@ -113,10 +120,11 @@ export const AdminView: React.FC<AdminViewProps> = ({
   const [customImageUrl, setCustomImageUrl] = useState<string>(PRESET_PITCH_IMAGES[0].url);
   const [isPublishing, setIsPublishing] = useState(false);
 
-  // Edit Match Modal State
+  // Edit Game Modal State
   const [editingMatch, setEditingMatch] = useState<MatchEvent | null>(null);
   const [editTitle, setEditTitle] = useState('');
   const [editEventType, setEditEventType] = useState('5-a-side');
+  const [editCustomSport, setEditCustomSport] = useState('');
   const [editPrice, setEditPrice] = useState('150');
   const [editDate, setEditDate] = useState('');
   const [editTime, setEditTime] = useState('');
@@ -132,6 +140,18 @@ export const AdminView: React.FC<AdminViewProps> = ({
   // Payment Match Categorization Filter & Collapse State
   const [selectedMatchId, setSelectedMatchId] = useState<string>('all');
   const [collapsedMatchIds, setCollapsedMatchIds] = useState<Record<string, boolean>>({});
+
+  // Payment Methods Management State
+  const [editingMethodId, setEditingMethodId] = useState<string | null>(null);
+  const [editMethodDraft, setEditMethodDraft] = useState<PaymentAccountInfo | null>(null);
+  const [newMethodName, setNewMethodName] = useState('');
+  const [newMethodIcon, setNewMethodIcon] = useState('💳');
+  const [newMethodAccount, setNewMethodAccount] = useState('');
+  const [newMethodReceiver, setNewMethodReceiver] = useState('');
+  const [newMethodNote, setNewMethodNote] = useState('');
+  const [isSavingPayments, setIsSavingPayments] = useState(false);
+  const [paymentsError, setPaymentsError] = useState<string | null>(null);
+  const [paymentsSuccess, setPaymentsSuccess] = useState<string | null>(null);
 
   // Telegram Bot Setup State
   const [botTokenInput, setBotTokenInput] = useState('');
@@ -279,7 +299,14 @@ export const AdminView: React.FC<AdminViewProps> = ({
   const openEditModal = (ev: MatchEvent) => {
     setEditingMatch(ev);
     setEditTitle(ev.title);
-    setEditEventType(ev.event_type || '5-a-side');
+    const currentType = ev.event_type || '5-a-side';
+    if (SPORT_FORMAT_OPTIONS.includes(currentType)) {
+      setEditEventType(currentType);
+      setEditCustomSport('');
+    } else {
+      setEditEventType('__custom__');
+      setEditCustomSport(currentType);
+    }
     setEditPrice(String(ev.price ?? 0));
     setEditDate(ev.date || 'Today');
     setEditTime(ev.time || '5:30 PM - 7:00 PM');
@@ -297,6 +324,14 @@ export const AdminView: React.FC<AdminViewProps> = ({
     e.preventDefault();
     if (!editingMatch) return;
     setEditError(null);
+
+    const resolvedSport =
+      editEventType === '__custom__' ? editCustomSport.trim().slice(0, 40) : editEventType;
+    if (!resolvedSport) {
+      setEditError('Please select a sport / format or enter a custom sport name.');
+      return;
+    }
+
     setIsSavingEdit(true);
 
     const parsedAmenities = editAmenitiesText
@@ -307,7 +342,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
     const err = await onUpdateMatch(editingMatch.id, {
       title: editTitle.trim(),
-      event_type: editEventType,
+      event_type: resolvedSport,
       date: editDate.trim(),
       time: editTime.trim(),
       location: editLocation.trim(),
@@ -328,11 +363,13 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
   const handlePublish = async (e: React.FormEvent) => {
     e.preventDefault();
+    const resolvedSport =
+      eventType === '__custom__' ? customSport.trim().slice(0, 40) || 'Pickup Game' : eventType;
     setIsPublishing(true);
     const createdMatch: MatchEvent = {
       id: Date.now().toString(),
       title: title.trim(),
-      event_type: eventType,
+      event_type: resolvedSport,
       date: date.trim(),
       time: time.trim(),
       location: location.trim(),
@@ -341,14 +378,154 @@ export const AdminView: React.FC<AdminViewProps> = ({
       booked_spots: 0,
       image_url: activeCoverImage,
       description: description.trim() || 'Friendly pickup game.',
-      amenities: ['Artificial Turf', 'Bibs Provided', 'Water'],
+      amenities: ['Court / Turf Ready', 'Water Available', 'All Levels Welcome'],
     };
     await onCreateMatch(createdMatch);
     setIsPublishing(false);
     setTitle('');
     setLocation('');
     setDescription('');
+    setCustomSport('');
     setUploadedImagePreview(null);
+  };
+
+  const handleStartEditPaymentMethod = (method: PaymentAccountInfo) => {
+    setPaymentsError(null);
+    setPaymentsSuccess(null);
+    setEditingMethodId(method.id);
+    setEditMethodDraft({ ...method });
+  };
+
+  const handleSavePaymentMethodEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editMethodDraft) return;
+    setPaymentsError(null);
+    setPaymentsSuccess(null);
+
+    if (
+      !editMethodDraft.name.trim() ||
+      !editMethodDraft.accountNumber.trim() ||
+      !editMethodDraft.receiver.trim()
+    ) {
+      setPaymentsError('Method Name, Account Number, and Account Holder Name are required.');
+      return;
+    }
+
+    const updatedList = paymentMethods.map((m) =>
+      m.id === editMethodDraft.id
+        ? {
+            ...editMethodDraft,
+            name: editMethodDraft.name.trim(),
+            icon: editMethodDraft.icon.trim() || '💳',
+            accountNumber: editMethodDraft.accountNumber.trim(),
+            receiver: editMethodDraft.receiver.trim(),
+            note: editMethodDraft.note.trim(),
+          }
+        : m
+    );
+
+    if (!updatedList.some((m) => m.enabled)) {
+      setPaymentsError('At least one payment method must remain enabled.');
+      return;
+    }
+
+    setIsSavingPayments(true);
+    const err = await onSavePaymentMethods(updatedList);
+    setIsSavingPayments(false);
+
+    if (err) {
+      setPaymentsError(err);
+      return;
+    }
+    setEditingMethodId(null);
+    setEditMethodDraft(null);
+    setPaymentsSuccess('✓ Payment method updated and synced to booking form.');
+  };
+
+  const handleTogglePaymentMethodEnabled = async (methodId: string) => {
+    setPaymentsError(null);
+    setPaymentsSuccess(null);
+    const updatedList = paymentMethods.map((m) =>
+      m.id === methodId ? { ...m, enabled: !m.enabled } : m
+    );
+    if (!updatedList.some((m) => m.enabled)) {
+      setPaymentsError('At least one payment method must remain enabled for players.');
+      return;
+    }
+    setIsSavingPayments(true);
+    const err = await onSavePaymentMethods(updatedList);
+    setIsSavingPayments(false);
+    if (err) {
+      setPaymentsError(err);
+    } else {
+      setPaymentsSuccess('✓ Payment method availability updated.');
+    }
+  };
+
+  const handleDeletePaymentMethod = async (methodId: string) => {
+    setPaymentsError(null);
+    setPaymentsSuccess(null);
+    if (paymentMethods.length <= 1) {
+      setPaymentsError('You must keep at least one payment method.');
+      return;
+    }
+    const updatedList = paymentMethods.filter((m) => m.id !== methodId);
+    if (!updatedList.some((m) => m.enabled)) {
+      updatedList[0] = { ...updatedList[0], enabled: true };
+    }
+    setIsSavingPayments(true);
+    const err = await onSavePaymentMethods(updatedList);
+    setIsSavingPayments(false);
+    if (err) {
+      setPaymentsError(err);
+    } else {
+      if (editingMethodId === methodId) {
+        setEditingMethodId(null);
+        setEditMethodDraft(null);
+      }
+      setPaymentsSuccess('✓ Payment method removed.');
+    }
+  };
+
+  const handleAddNewPaymentMethod = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPaymentsError(null);
+    setPaymentsSuccess(null);
+
+    const cleanName = newMethodName.trim();
+    const cleanAccount = newMethodAccount.trim();
+    const cleanReceiver = newMethodReceiver.trim();
+
+    if (!cleanName || !cleanAccount || !cleanReceiver) {
+      setPaymentsError('Enter the Method Name, Account Number, and Account Holder Name.');
+      return;
+    }
+
+    const newEntry: PaymentAccountInfo = {
+      id: `pm-${Date.now().toString(36)}`,
+      name: cleanName,
+      icon: newMethodIcon.trim() || '💳',
+      accountNumber: cleanAccount,
+      receiver: cleanReceiver,
+      note: newMethodNote.trim(),
+      enabled: true,
+    };
+
+    setIsSavingPayments(true);
+    const err = await onSavePaymentMethods([...paymentMethods, newEntry]);
+    setIsSavingPayments(false);
+
+    if (err) {
+      setPaymentsError(err);
+      return;
+    }
+
+    setNewMethodName('');
+    setNewMethodIcon('💳');
+    setNewMethodAccount('');
+    setNewMethodReceiver('');
+    setNewMethodNote('');
+    setPaymentsSuccess(`✓ Added "${cleanName}" and published to player checkout!`);
   };
 
   const handleConnectWithToken = async (e: React.FormEvent) => {
@@ -516,7 +693,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 : 'text-zinc-400 hover:text-white'
             }`}
           >
-            + Post Match
+            + Post Game
           </button>
           <button
             type="button"
@@ -528,6 +705,17 @@ export const AdminView: React.FC<AdminViewProps> = ({
             }`}
           >
             Manage ({events.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setAdminTab('payments')}
+            className={`px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer transition-all duration-300 whitespace-nowrap tabular-nums ${
+              adminTab === 'payments'
+                ? 'bg-[#F5A623] text-black shadow-lg shadow-[#F5A623]/20'
+                : 'text-zinc-400 hover:text-white'
+            }`}
+          >
+            💳 Payment Methods ({paymentMethods.length})
           </button>
           <button
             type="button"
@@ -780,7 +968,14 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                   </div>
 
                                   <p className="text-xs text-zinc-300 tabular-nums">
-                                    Payment:{' '}
+                                    Booked:{' '}
+                                    <span className="font-extrabold text-white">
+                                      {Math.max(1, Number(booking.player_count) || 1)}{' '}
+                                      {Math.max(1, Number(booking.player_count) || 1) === 1
+                                        ? 'Spot'
+                                        : 'Spots'}
+                                    </span>{' '}
+                                    · Payment:{' '}
                                     <span className="text-[#F5A623] font-extrabold">
                                       {booking.amount} ETB
                                     </span>{' '}
@@ -956,21 +1151,21 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
               <div className="md:col-span-2">
                 <label className="text-xs font-bold uppercase text-zinc-400 block mb-1">
-                  Match Title
+                  Game Title
                 </label>
                 <input
                   name="title"
                   type="text"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="e.g. 5-a-side Bole Atlas Night Game"
+                  placeholder="e.g. Saturday Evening Volleyball / 5-a-side Game"
                   required
                   className="w-full px-4 py-3 rounded-xl bg-[#14141B] border border-[#2A2419] text-white text-xs focus:border-[#F5A623] focus:outline-none"
                 />
               </div>
               <div>
                 <label className="text-xs font-bold uppercase text-zinc-400 block mb-1">
-                  Format
+                  Sport / Format
                 </label>
                 <select
                   name="event_type"
@@ -978,14 +1173,28 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   onChange={(e) => setEventType(e.target.value)}
                   className="w-full px-4 py-3 rounded-xl bg-[#14141B] border border-[#2A2419] text-white text-xs focus:border-[#F5A623] focus:outline-none"
                 >
-                  <option value="5-a-side">5-a-side</option>
-                  <option value="7-a-side">7-a-side</option>
-                  <option value="Full Field">Full Field (11v11)</option>
+                  {SPORT_FORMAT_OPTIONS.map((opt) => (
+                    <option key={opt} value={opt}>
+                      {opt}
+                    </option>
+                  ))}
+                  <option value="__custom__">+ Custom Sport...</option>
                 </select>
+                {eventType === '__custom__' && (
+                  <input
+                    type="text"
+                    required
+                    maxLength={40}
+                    value={customSport}
+                    onChange={(e) => setCustomSport(e.target.value)}
+                    placeholder="Enter sport name (e.g. Futsal, Yoga)"
+                    className="mt-2 w-full px-4 py-2.5 rounded-xl bg-[#14141B] border border-[#F5A623]/60 text-white text-xs focus:border-[#F5A623] focus:outline-none"
+                  />
+                )}
               </div>
               <div>
                 <label className="text-xs font-bold uppercase text-zinc-400 block mb-1">
-                  Price (ETB)
+                  Price per Player (ETB)
                 </label>
                 <input
                   name="price"
@@ -1038,14 +1247,14 @@ export const AdminView: React.FC<AdminViewProps> = ({
               </div>
               <div>
                 <label className="text-xs font-bold uppercase text-zinc-400 block mb-1">
-                  Pitch Location
+                  Venue / Court Location
                 </label>
                 <input
                   name="location"
                   type="text"
                   value={location}
                   onChange={(e) => setLocation(e.target.value)}
-                  placeholder="e.g. Bole Atlas Pitch, Addis Ababa"
+                  placeholder="e.g. Bole Atlas Court / Pitch, Addis Ababa"
                   required
                   className="w-full px-4 py-3 rounded-xl bg-[#14141B] border border-[#2A2419] text-white text-xs focus:border-[#F5A623] focus:outline-none"
                 />
@@ -1059,7 +1268,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   rows={2}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Turf boots only, no metal studs."
+                  placeholder="Bring proper court or turf shoes, arrive 10 mins early."
                   className="w-full px-4 py-3 rounded-xl bg-[#14141B] border border-[#2A2419] text-white text-xs focus:border-[#F5A623] focus:outline-none"
                 />
               </div>
@@ -1069,7 +1278,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   disabled={isPublishing}
                   className="w-full py-4 rounded-2xl bg-[#F5A623] text-black font-extrabold text-xs uppercase hover:bg-[#FFB830] shadow-xl shadow-[#F5A623]/20 cursor-pointer transition disabled:opacity-60 active:scale-[0.99]"
                 >
-                  {isPublishing ? 'Publishing Match...' : 'Publish Live'}
+                  {isPublishing ? 'Publishing Game...' : 'Publish Live'}
                 </button>
               </div>
             </form>
@@ -1146,7 +1355,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         onClick={() => openEditModal(ev)}
                         className="px-3.5 py-2 bg-[#14141B] hover:border-[#F5A623] text-[#F5A623] text-xs font-extrabold rounded-xl border border-[#F5A623]/40 cursor-pointer transition whitespace-nowrap"
                       >
-                        ✏️ Edit Match
+                        ✏️ Edit Game
                       </button>
 
                       <button
@@ -1161,6 +1370,333 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 );
               })
             )}
+          </div>
+        )}
+
+        {/* PAYMENT METHODS MANAGEMENT TAB */}
+        {adminTab === 'payments' && (
+          <div className="space-y-6">
+            <div className="bg-[#0D0D12] border border-[#262118] rounded-3xl p-6 sm:p-8 space-y-6 shadow-2xl">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#221E15] pb-5">
+                <div>
+                  <h3 className="text-xl font-extrabold text-white">
+                    Payment Methods &amp; Accounts
+                  </h3>
+                  <p className="text-xs text-zinc-400 mt-1">
+                    Edit account numbers, account holder names, or add new payment methods shown to
+                    players at checkout.
+                  </p>
+                </div>
+                <span className="px-3.5 py-1.5 rounded-xl bg-[#F5A623]/15 border border-[#F5A623]/30 text-[#F5A623] text-xs font-extrabold tabular-nums shrink-0">
+                  {paymentMethods.filter((m) => m.enabled).length} Active Method
+                  {paymentMethods.filter((m) => m.enabled).length === 1 ? '' : 's'}
+                </span>
+              </div>
+
+              {paymentsError && (
+                <div className="p-3.5 rounded-2xl bg-red-500/15 border border-red-500/40 text-red-300 text-xs font-bold">
+                  ⚠️ {paymentsError}
+                </div>
+              )}
+
+              {paymentsSuccess && (
+                <div className="p-3.5 rounded-2xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-xs font-bold">
+                  {paymentsSuccess}
+                </div>
+              )}
+
+              {/* Existing Configured Payment Methods */}
+              <div className="space-y-3.5">
+                {paymentMethods.map((method) => {
+                  const isEditingThis = editingMethodId === method.id && editMethodDraft;
+                  return (
+                    <div
+                      key={method.id}
+                      className={`p-5 rounded-2xl border transition ${
+                        method.enabled
+                          ? 'bg-[#14141B] border-[#2A2419]'
+                          : 'bg-[#0A0A0E] border-[#1F1B14] opacity-75'
+                      }`}
+                    >
+                      {isEditingThis && editMethodDraft ? (
+                        <form onSubmit={handleSavePaymentMethodEdit} className="space-y-4">
+                          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                            <div className="sm:col-span-2">
+                              <label className="text-[10px] font-bold uppercase text-zinc-400 block mb-1">
+                                Icon
+                              </label>
+                              <input
+                                type="text"
+                                maxLength={16}
+                                value={editMethodDraft.icon}
+                                onChange={(e) =>
+                                  setEditMethodDraft({ ...editMethodDraft, icon: e.target.value })
+                                }
+                                className="w-full px-3 py-2.5 rounded-xl bg-[#0D0D12] border border-[#2A2419] text-white text-sm text-center focus:border-[#F5A623] focus:outline-none"
+                              />
+                            </div>
+                            <div className="sm:col-span-5">
+                              <label className="text-[10px] font-bold uppercase text-zinc-400 block mb-1">
+                                Payment Method Name *
+                              </label>
+                              <input
+                                type="text"
+                                required
+                                maxLength={60}
+                                value={editMethodDraft.name}
+                                onChange={(e) =>
+                                  setEditMethodDraft({ ...editMethodDraft, name: e.target.value })
+                                }
+                                className="w-full px-3.5 py-2.5 rounded-xl bg-[#0D0D12] border border-[#2A2419] text-white text-xs focus:border-[#F5A623] focus:outline-none"
+                              />
+                            </div>
+                            <div className="sm:col-span-5">
+                              <label className="text-[10px] font-bold uppercase text-zinc-400 block mb-1">
+                                Account Number / Phone *
+                              </label>
+                              <input
+                                type="text"
+                                required
+                                maxLength={60}
+                                value={editMethodDraft.accountNumber}
+                                onChange={(e) =>
+                                  setEditMethodDraft({
+                                    ...editMethodDraft,
+                                    accountNumber: e.target.value,
+                                  })
+                                }
+                                className="w-full px-3.5 py-2.5 rounded-xl bg-[#0D0D12] border border-[#2A2419] text-white text-xs font-mono focus:border-[#F5A623] focus:outline-none"
+                              />
+                            </div>
+                            <div className="sm:col-span-6">
+                              <label className="text-[10px] font-bold uppercase text-zinc-400 block mb-1">
+                                Account Holder Name *
+                              </label>
+                              <input
+                                type="text"
+                                required
+                                maxLength={80}
+                                value={editMethodDraft.receiver}
+                                onChange={(e) =>
+                                  setEditMethodDraft({
+                                    ...editMethodDraft,
+                                    receiver: e.target.value,
+                                  })
+                                }
+                                className="w-full px-3.5 py-2.5 rounded-xl bg-[#0D0D12] border border-[#2A2419] text-white text-xs focus:border-[#F5A623] focus:outline-none"
+                              />
+                            </div>
+                            <div className="sm:col-span-6">
+                              <label className="text-[10px] font-bold uppercase text-zinc-400 block mb-1">
+                                Transfer Note (Optional)
+                              </label>
+                              <input
+                                type="text"
+                                maxLength={240}
+                                value={editMethodDraft.note}
+                                onChange={(e) =>
+                                  setEditMethodDraft({ ...editMethodDraft, note: e.target.value })
+                                }
+                                placeholder="Instructions shown to player"
+                                className="w-full px-3.5 py-2.5 rounded-xl bg-[#0D0D12] border border-[#2A2419] text-white text-xs focus:border-[#F5A623] focus:outline-none"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#221E15]">
+                            <label className="inline-flex items-center gap-2 text-xs font-bold text-zinc-300 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={editMethodDraft.enabled}
+                                onChange={(e) =>
+                                  setEditMethodDraft({
+                                    ...editMethodDraft,
+                                    enabled: e.target.checked,
+                                  })
+                                }
+                                className="accent-[#F5A623]"
+                              />
+                              <span>Visible to players at checkout</span>
+                            </label>
+                            <div className="flex gap-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingMethodId(null);
+                                  setEditMethodDraft(null);
+                                }}
+                                className="px-4 py-2 rounded-xl bg-[#0D0D12] text-zinc-300 border border-[#2A2419] text-xs font-bold cursor-pointer"
+                              >
+                                Cancel
+                              </button>
+                              <button
+                                type="submit"
+                                disabled={isSavingPayments}
+                                className="px-5 py-2 rounded-xl bg-[#F5A623] hover:bg-[#FFB830] text-black text-xs font-extrabold cursor-pointer disabled:opacity-60"
+                              >
+                                {isSavingPayments ? 'Saving...' : 'Save Method'}
+                              </button>
+                            </div>
+                          </div>
+                        </form>
+                      ) : (
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                          <div className="space-y-1 min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-lg">{method.icon}</span>
+                              <h4 className="font-extrabold text-white text-base">{method.name}</h4>
+                              <span
+                                className={`px-2 py-0.5 rounded-md text-[10px] font-black uppercase ${
+                                  method.enabled
+                                    ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
+                                    : 'bg-zinc-700/40 text-zinc-400 border border-zinc-600/40'
+                                }`}
+                              >
+                                {method.enabled ? 'Active' : 'Hidden'}
+                              </span>
+                            </div>
+                            <p className="text-xs text-zinc-300 font-mono">
+                              Account:{' '}
+                              <strong className="text-[#F5A623]">{method.accountNumber}</strong>
+                            </p>
+                            <p className="text-xs text-zinc-400">
+                              Account Holder:{' '}
+                              <strong className="text-zinc-200">{method.receiver}</strong>
+                              {method.note ? ` · ${method.note}` : ''}
+                            </p>
+                          </div>
+
+                          <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                            <button
+                              type="button"
+                              disabled={isSavingPayments}
+                              onClick={() => handleTogglePaymentMethodEnabled(method.id)}
+                              className="px-3 py-2 rounded-xl bg-[#0D0D12] hover:border-[#F5A623]/50 text-zinc-300 border border-[#2A2419] text-xs font-bold cursor-pointer transition whitespace-nowrap"
+                            >
+                              {method.enabled ? 'Disable' : 'Enable'}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isSavingPayments}
+                              onClick={() => handleStartEditPaymentMethod(method)}
+                              className="px-3.5 py-2 rounded-xl bg-[#0D0D12] hover:border-[#F5A623] text-[#F5A623] border border-[#F5A623]/40 text-xs font-extrabold cursor-pointer transition whitespace-nowrap"
+                            >
+                              ✏️ Edit
+                            </button>
+                            {paymentMethods.length > 1 && (
+                              <button
+                                type="button"
+                                disabled={isSavingPayments}
+                                onClick={() => handleDeletePaymentMethod(method.id)}
+                                className="px-3 py-2 rounded-xl bg-red-500/20 hover:bg-red-500/30 text-red-400 border border-red-500/30 text-xs font-bold cursor-pointer transition whitespace-nowrap"
+                              >
+                                Remove
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Add New Payment Method Form */}
+              <form
+                onSubmit={handleAddNewPaymentMethod}
+                className="p-5 rounded-2xl bg-[#08080C] border border-[#262118] space-y-4"
+              >
+                <div className="flex items-center justify-between">
+                  <h4 className="text-sm font-extrabold text-white">
+                    + Add New Payment Method
+                  </h4>
+                  <span className="text-[11px] text-zinc-400">
+                    e.g. Dashen Bank, Abyssinia, Awash, M-Pesa
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                  <div className="sm:col-span-2">
+                    <label className="text-[10px] font-bold uppercase text-zinc-400 block mb-1">
+                      Icon
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={16}
+                      value={newMethodIcon}
+                      onChange={(e) => setNewMethodIcon(e.target.value)}
+                      placeholder="💳"
+                      className="w-full px-3 py-2.5 rounded-xl bg-[#14141B] border border-[#2A2419] text-white text-sm text-center focus:border-[#F5A623] focus:outline-none"
+                    />
+                  </div>
+                  <div className="sm:col-span-5">
+                    <label className="text-[10px] font-bold uppercase text-zinc-400 block mb-1">
+                      Method Name *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      maxLength={60}
+                      value={newMethodName}
+                      onChange={(e) => setNewMethodName(e.target.value)}
+                      placeholder="e.g. Bank of Abyssinia / M-Pesa"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#14141B] border border-[#2A2419] text-white text-xs focus:border-[#F5A623] focus:outline-none"
+                    />
+                  </div>
+                  <div className="sm:col-span-5">
+                    <label className="text-[10px] font-bold uppercase text-zinc-400 block mb-1">
+                      Account Number / Phone *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      maxLength={60}
+                      value={newMethodAccount}
+                      onChange={(e) => setNewMethodAccount(e.target.value)}
+                      placeholder="e.g. 123456789 or 0911..."
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#14141B] border border-[#2A2419] text-white text-xs font-mono focus:border-[#F5A623] focus:outline-none"
+                    />
+                  </div>
+                  <div className="sm:col-span-6">
+                    <label className="text-[10px] font-bold uppercase text-zinc-400 block mb-1">
+                      Account Holder Name *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      maxLength={80}
+                      value={newMethodReceiver}
+                      onChange={(e) => setNewMethodReceiver(e.target.value)}
+                      placeholder="Full name on account"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#14141B] border border-[#2A2419] text-white text-xs focus:border-[#F5A623] focus:outline-none"
+                    />
+                  </div>
+                  <div className="sm:col-span-6">
+                    <label className="text-[10px] font-bold uppercase text-zinc-400 block mb-1">
+                      Instructions / Note
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={240}
+                      value={newMethodNote}
+                      onChange={(e) => setNewMethodNote(e.target.value)}
+                      placeholder="Optional note for players"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#14141B] border border-[#2A2419] text-white text-xs focus:border-[#F5A623] focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex justify-end">
+                  <button
+                    type="submit"
+                    disabled={isSavingPayments}
+                    className="px-6 py-3 rounded-xl bg-[#F5A623] hover:bg-[#FFB830] text-black font-extrabold text-xs uppercase cursor-pointer transition disabled:opacity-60"
+                  >
+                    {isSavingPayments ? 'Saving...' : '+ Add Payment Method'}
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
         )}
 
@@ -1359,22 +1895,36 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
               <div>
                 <label className="text-xs font-bold uppercase text-zinc-400 block mb-1">
-                  Format
+                  Sport / Format
                 </label>
                 <select
                   value={editEventType}
                   onChange={(e) => setEditEventType(e.target.value)}
                   className="w-full px-4 py-2.5 rounded-xl bg-[#14141B] border border-[#2A2419] text-white text-xs focus:border-[#F5A623] focus:outline-none"
                 >
-                  <option value="5-a-side">5-a-side</option>
-                  <option value="7-a-side">7-a-side</option>
-                  <option value="Full Field">Full Field</option>
+                  {SPORT_FORMAT_OPTIONS.map((opt) => (
+                    <option key={opt} value={opt}>
+                      {opt}
+                    </option>
+                  ))}
+                  <option value="__custom__">+ Custom Sport...</option>
                 </select>
+                {editEventType === '__custom__' && (
+                  <input
+                    type="text"
+                    required
+                    maxLength={40}
+                    value={editCustomSport}
+                    onChange={(e) => setEditCustomSport(e.target.value)}
+                    placeholder="Enter sport name (e.g. Futsal, Yoga)"
+                    className="mt-2 w-full px-3.5 py-2 rounded-xl bg-[#14141B] border border-[#F5A623]/60 text-white text-xs focus:border-[#F5A623] focus:outline-none"
+                  />
+                )}
               </div>
 
               <div>
                 <label className="text-xs font-bold uppercase text-zinc-400 block mb-1">
-                  Price (ETB) *
+                  Price per Player (ETB) *
                 </label>
                 <input
                   type="number"

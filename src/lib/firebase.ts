@@ -119,21 +119,23 @@ export function docToMatchEvent(data: Record<string, unknown>): MatchEvent {
 }
 
 export function docToBooking(data: Record<string, unknown>): Booking {
-  const rawMethod = String(data.payment_method || 'Telebirr');
+  const rawMethod = String(data.payment_method || 'Telebirr').trim() || 'Telebirr';
   const rawStatus = String(data.status || 'pending');
+  const playerCount = Math.max(1, Math.min(20, Math.round(Number(data.player_count) || 1)));
 
   return {
     id: String(data.id || ''),
     passId: data.passId ? String(data.passId) : undefined,
     event_id: String(data.event_id || ''),
-    match_title: String(data.match_title || 'Pickup Match'),
+    match_title: String(data.match_title || 'Pickup Game'),
     match_date: data.match_date ? String(data.match_date) : undefined,
     match_time: data.match_time ? String(data.match_time) : undefined,
     match_location: data.match_location ? String(data.match_location) : undefined,
     player_name: String(data.player_name || 'Player'),
     player_phone: String(data.player_phone || ''),
+    player_count: playerCount,
     amount: Number(data.amount) || 0,
-    payment_method: (rawMethod === 'CBE' ? 'CBE' : 'Telebirr') as PaymentMethod,
+    payment_method: rawMethod as PaymentMethod,
     status: (['pending', 'approved', 'rejected'].includes(rawStatus)
       ? rawStatus
       : 'pending') as BookingStatus,
