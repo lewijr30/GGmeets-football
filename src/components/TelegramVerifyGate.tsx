@@ -92,7 +92,7 @@ export const TelegramVerifyGate: React.FC<TelegramVerifyGateProps> = ({
   const liveMatchesCount = events.length;
 
   return (
-    <div className="min-h-screen bg-[#050507] text-zinc-100 flex flex-col justify-between px-4 py-8 sm:py-12">
+    <div className="min-h-screen bg-[#050507] text-zinc-100 flex flex-col justify-center px-4 py-8 sm:py-12">
       <div className="max-w-md w-full mx-auto my-auto space-y-6 animate-cinematic-enter">
         {/* Brand Header */}
         <div className="text-center space-y-3">
@@ -127,10 +127,6 @@ export const TelegramVerifyGate: React.FC<TelegramVerifyGateProps> = ({
             <h2 className="text-xl font-extrabold text-white">
               Verify Your Telegram Account
             </h2>
-            <p className="text-xs text-zinc-400 leading-relaxed">
-              Every Telegram account gets its own unique player profile and private booked spots.
-              Verify your Telegram account below to browse and book games.
-            </p>
           </div>
 
           {detectedWebAppAccount ? (
@@ -227,34 +223,7 @@ export const TelegramVerifyGate: React.FC<TelegramVerifyGateProps> = ({
               </button>
             </div>
           )}
-
-          {/* Security / How-It-Works Footer */}
-          <div className="pt-4 border-t border-[#221E15] grid grid-cols-3 gap-2 text-center">
-            <div className="p-2 rounded-xl bg-[#14141B] border border-[#262118]">
-              <p className="text-sm">✈️</p>
-              <p className="text-[10px] font-bold text-zinc-300 mt-0.5">1. Verify TG</p>
-            </div>
-            <div className="p-2 rounded-xl bg-[#14141B] border border-[#262118]">
-              <p className="text-sm">📤</p>
-              <p className="text-[10px] font-bold text-zinc-300 mt-0.5">2. Send Receipt</p>
-            </div>
-            <div className="p-2 rounded-xl bg-[#14141B] border border-[#262118]">
-              <p className="text-sm">🎟️</p>
-              <p className="text-[10px] font-bold text-zinc-300 mt-0.5">3. Get Spot</p>
-            </div>
-          </div>
         </div>
-      </div>
-
-      {/* Subtle Host Admin Link */}
-      <div className="text-center pt-6">
-        <button
-          type="button"
-          onClick={onNavigateAdmin}
-          className="text-[11px] font-semibold text-zinc-500 hover:text-[#F5A623] transition cursor-pointer"
-        >
-          Host Admin Panel
-        </button>
       </div>
     </div>
   );
