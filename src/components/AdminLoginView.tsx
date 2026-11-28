@@ -4,14 +4,12 @@ interface AdminLoginViewProps {
   isConfigured: boolean;
   onUnlock: (password: string) => Promise<string | null>;
   onSetupPassword: (password: string) => Promise<string | null>;
-  onNavigateHome: () => void;
 }
 
 export const AdminLoginView: React.FC<AdminLoginViewProps> = ({
   isConfigured,
   onUnlock,
   onSetupPassword,
-  onNavigateHome,
 }) => {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -51,46 +49,39 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-[#070B13] text-slate-100 flex flex-col">
-      <header className="border-b border-[#162032] bg-[#070B13]/90 backdrop-blur-xl">
+    <div className="min-h-screen bg-[#050507] text-zinc-100 flex flex-col">
+      <header className="border-b border-[#221E15] bg-[#050507]/90 backdrop-blur-xl">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-          <div
-            onClick={onNavigateHome}
-            className="flex items-center space-x-3 cursor-pointer group"
-          >
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#00E676] to-emerald-400 flex items-center justify-center shadow-lg shadow-[#00E676]/20 transition-transform group-hover:scale-105">
-              <span className="text-black font-extrabold text-xl">⚽</span>
-            </div>
+          <div className="flex items-center space-x-3">
+            <img
+              src="/assets/aistudio/photo_2026-08-07_20-36-32_e157072c.jpg"
+              alt="Addis MeetUp"
+              className="w-10 h-10 rounded-xl object-cover border border-[#F5A623]/30 bg-black shadow-lg shadow-[#F5A623]/10 shrink-0"
+            />
             <div className="flex flex-col">
-              <span className="font-extrabold text-xl tracking-tight text-white leading-none">
-                JC<span className="text-[#00E676]">meets</span>
+              <span className="font-extrabold text-xl tracking-tight text-white leading-none whitespace-nowrap">
+                Addis <span className="text-[#F5A623]">MeetUp</span>
               </span>
-              <span className="text-[10px] text-slate-400 font-semibold tracking-wider uppercase">
+              <span className="text-[10px] text-zinc-400 font-semibold tracking-wider uppercase">
                 Host Admin Lock
               </span>
             </div>
           </div>
-
-          <button
-            type="button"
-            onClick={onNavigateHome}
-            className="px-4 py-2 rounded-xl bg-[#111A2E] hover:bg-[#16233B] text-slate-300 border border-[#1E2D4A] text-xs font-bold transition cursor-pointer"
-          >
-            ← Back to JCmeets
-          </button>
         </div>
       </header>
 
-      <main className="flex-1 flex items-center justify-center px-4 py-12">
-        <div className="w-full max-w-md bg-[#0E1526] border border-[#1A263D] rounded-3xl p-7 sm:p-8 shadow-2xl space-y-6">
+      <main className="flex-1 flex items-center justify-center px-4 py-12 animate-cinematic-enter">
+        <div className="w-full max-w-md bg-[#0D0D12] border border-[#262118] rounded-3xl p-7 sm:p-8 shadow-2xl space-y-6">
           <div className="text-center space-y-2">
-            <div className="w-14 h-14 mx-auto rounded-2xl bg-[#00E676]/15 border border-[#00E676]/30 flex items-center justify-center text-2xl">
-              {isConfigured ? '🔒' : '🔐'}
-            </div>
-            <h1 className="text-2xl font-extrabold text-white">
+            <img
+              src="/assets/aistudio/photo_2026-08-07_20-36-32_e157072c.jpg"
+              alt="Addis MeetUp"
+              className="w-20 h-20 mx-auto rounded-2xl object-cover border border-[#F5A623]/30 bg-black shadow-xl"
+            />
+            <h1 className="text-2xl font-extrabold text-white pt-1">
               {isConfigured ? 'Admin Page Locked' : 'Set Admin Password'}
             </h1>
-            <p className="text-xs text-slate-400 leading-relaxed">
+            <p className="text-xs text-zinc-400 leading-relaxed">
               {isConfigured
                 ? 'Enter the Host Admin password to unlock payment verification and match management.'
                 : 'Choose a password to lock the Host Admin page. Visitors will be required to enter this password at /admin/login.'}
@@ -105,7 +96,7 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="text-xs font-bold uppercase text-slate-400 block mb-1.5">
+              <label className="text-xs font-bold uppercase text-zinc-400 block mb-1.5">
                 {isConfigured ? 'Admin Password' : 'New Admin Password'}
               </label>
               <div className="relative">
@@ -117,12 +108,12 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder={isConfigured ? 'Enter password to unlock' : 'At least 4 characters'}
-                  className="w-full pl-4 pr-16 py-3.5 rounded-xl bg-[#090D18] border border-[#1E2D4A] text-white text-sm focus:border-[#00E676] focus:outline-none"
+                  className="w-full pl-4 pr-16 py-3.5 rounded-xl bg-[#14141B] border border-[#2A2419] text-white text-sm focus:border-[#F5A623] focus:outline-none transition"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[11px] font-bold text-slate-400 hover:text-white cursor-pointer"
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[11px] font-bold text-zinc-400 hover:text-white cursor-pointer transition"
                 >
                   {showPassword ? 'Hide' : 'Show'}
                 </button>
@@ -131,7 +122,7 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({
 
             {!isConfigured && (
               <div>
-                <label className="text-xs font-bold uppercase text-slate-400 block mb-1.5">
+                <label className="text-xs font-bold uppercase text-zinc-400 block mb-1.5">
                   Confirm Password
                 </label>
                 <input
@@ -141,7 +132,7 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="Re-enter password"
-                  className="w-full px-4 py-3.5 rounded-xl bg-[#090D18] border border-[#1E2D4A] text-white text-sm focus:border-[#00E676] focus:outline-none"
+                  className="w-full px-4 py-3.5 rounded-xl bg-[#14141B] border border-[#2A2419] text-white text-sm focus:border-[#F5A623] focus:outline-none transition"
                 />
               </div>
             )}
@@ -149,7 +140,7 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full py-3.5 mt-2 rounded-2xl bg-[#00E676] text-black font-extrabold text-xs uppercase tracking-wider hover:bg-[#00c965] shadow-xl shadow-[#00E676]/20 transition cursor-pointer disabled:opacity-60"
+              className="w-full py-3.5 mt-2 rounded-2xl bg-[#F5A623] text-black font-extrabold text-xs uppercase tracking-wider hover:bg-[#FFB830] shadow-xl shadow-[#F5A623]/20 transition-all duration-300 cursor-pointer disabled:opacity-60 active:scale-[0.98]"
             >
               {isSubmitting
                 ? 'Verifying...'

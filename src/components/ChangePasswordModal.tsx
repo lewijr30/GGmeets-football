@@ -37,14 +37,14 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
-      <div className="bg-[#0E1526] border border-[#1A263D] w-full max-w-md rounded-3xl p-6 sm:p-7 space-y-5 shadow-2xl">
-        <div className="flex justify-between items-center border-b border-[#1A263D] pb-3">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-backdrop-in">
+      <div className="bg-[#0D0D12] border border-[#262118] w-full max-w-md rounded-3xl p-6 sm:p-7 space-y-5 shadow-2xl animate-modal-in">
+        <div className="flex justify-between items-center border-b border-[#221E15] pb-3">
           <h4 className="font-extrabold text-lg text-white">🔑 Change Admin Password</h4>
           <button
             type="button"
             onClick={onClose}
-            className="text-slate-400 hover:text-white font-bold text-lg leading-none cursor-pointer"
+            className="text-zinc-400 hover:text-white font-bold text-lg leading-none cursor-pointer transition"
           >
             ✕
           </button>
@@ -58,7 +58,7 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({
 
         <form onSubmit={handleFormSubmit} className="space-y-4">
           <div>
-            <label className="text-xs font-bold uppercase text-slate-400 block mb-1">
+            <label className="text-xs font-bold uppercase text-zinc-400 block mb-1">
               Current Password
             </label>
             <input
@@ -66,12 +66,12 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({
               required
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
-              className="w-full px-4 py-3 rounded-xl bg-[#090D18] border border-[#1E2D4A] text-white text-xs focus:border-[#00E676] focus:outline-none"
+              className="w-full px-4 py-3 rounded-xl bg-[#14141B] border border-[#2A2419] text-white text-xs focus:border-[#F5A623] focus:outline-none transition"
             />
           </div>
 
           <div>
-            <label className="text-xs font-bold uppercase text-slate-400 block mb-1">
+            <label className="text-xs font-bold uppercase text-zinc-400 block mb-1">
               New Password
             </label>
             <input
@@ -80,12 +80,12 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               placeholder="At least 4 characters"
-              className="w-full px-4 py-3 rounded-xl bg-[#090D18] border border-[#1E2D4A] text-white text-xs focus:border-[#00E676] focus:outline-none"
+              className="w-full px-4 py-3 rounded-xl bg-[#14141B] border border-[#2A2419] text-white text-xs focus:border-[#F5A623] focus:outline-none transition"
             />
           </div>
 
           <div>
-            <label className="text-xs font-bold uppercase text-slate-400 block mb-1">
+            <label className="text-xs font-bold uppercase text-zinc-400 block mb-1">
               Confirm New Password
             </label>
             <input
@@ -93,7 +93,7 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({
               required
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
-              className="w-full px-4 py-3 rounded-xl bg-[#090D18] border border-[#1E2D4A] text-white text-xs focus:border-[#00E676] focus:outline-none"
+              className="w-full px-4 py-3 rounded-xl bg-[#14141B] border border-[#2A2419] text-white text-xs focus:border-[#F5A623] focus:outline-none transition"
             />
           </div>
 
@@ -101,14 +101,14 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 py-3 rounded-xl bg-[#111A2E] text-slate-300 font-bold text-xs border border-[#1E2D4A] hover:bg-[#16233B] cursor-pointer"
+              className="flex-1 py-3 rounded-xl bg-[#15151E] text-zinc-300 font-bold text-xs border border-[#2A2419] hover:bg-[#1E1D27] cursor-pointer transition"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="flex-1 py-3 rounded-xl bg-[#00E676] text-black font-extrabold text-xs uppercase hover:bg-[#00c965] cursor-pointer disabled:opacity-60"
+              className="flex-1 py-3 rounded-xl bg-[#F5A623] text-black font-extrabold text-xs uppercase hover:bg-[#FFB830] cursor-pointer disabled:opacity-60 transition"
             >
               {isSubmitting ? 'Saving...' : 'Update Password'}
             </button>

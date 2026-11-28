@@ -22,20 +22,22 @@ export const Navbar: React.FC<NavbarProps> = ({
   return (
     <>
       {/* Header */}
-      <header className="sticky top-0 z-40 backdrop-blur-xl bg-[#070B13]/90 border-b border-[#162032]">
+      <header className="sticky top-0 z-40 backdrop-blur-xl bg-[#050507]/90 border-b border-[#221E15]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
           <div
             onClick={() => setCurrentView('home')}
             className="flex items-center space-x-3 cursor-pointer group"
           >
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#00E676] to-emerald-400 flex items-center justify-center shadow-lg shadow-[#00E676]/20 transition-transform group-hover:scale-105">
-              <span className="text-black font-extrabold text-xl">⚽</span>
-            </div>
+            <img
+              src="/assets/aistudio/photo_2026-08-07_20-36-32_e157072c.jpg"
+              alt="Addis MeetUp"
+              className="w-10 h-10 rounded-xl object-cover border border-[#F5A623]/30 bg-black shadow-lg shadow-[#F5A623]/10 transition-transform duration-300 group-hover:scale-105 shrink-0"
+            />
             <div className="flex flex-col">
-              <span className="font-extrabold text-xl tracking-tight text-white leading-none">
-                JC<span className="text-[#00E676]">meets</span>
+              <span className="font-extrabold text-xl tracking-tight text-white leading-none whitespace-nowrap">
+                Addis <span className="text-[#F5A623]">MeetUp</span>
               </span>
-              <span className="text-[10px] text-slate-400 font-semibold tracking-wider uppercase">
+              <span className="text-[10px] text-zinc-400 font-semibold tracking-wider uppercase">
                 Addis Ababa
               </span>
             </div>
@@ -47,9 +49,9 @@ export const Navbar: React.FC<NavbarProps> = ({
               onClick={() => setCurrentView('home')}
               className={`${
                 currentView === 'home'
-                  ? 'text-[#00E676] border-b-2 border-[#00E676]'
-                  : 'text-slate-400 hover:text-white'
-              } py-2 transition cursor-pointer`}
+                  ? 'text-[#F5A623] border-b-2 border-[#F5A623]'
+                  : 'text-zinc-400 hover:text-white'
+              } py-2 transition-colors duration-200 cursor-pointer whitespace-nowrap`}
             >
               Home
             </button>
@@ -57,9 +59,9 @@ export const Navbar: React.FC<NavbarProps> = ({
               onClick={() => setCurrentView('events')}
               className={`${
                 currentView === 'events'
-                  ? 'text-[#00E676] border-b-2 border-[#00E676]'
-                  : 'text-slate-400 hover:text-white'
-              } py-2 transition cursor-pointer`}
+                  ? 'text-[#F5A623] border-b-2 border-[#F5A623]'
+                  : 'text-zinc-400 hover:text-white'
+              } py-2 transition-colors duration-200 cursor-pointer whitespace-nowrap`}
             >
               Pickup Matches
             </button>
@@ -67,13 +69,13 @@ export const Navbar: React.FC<NavbarProps> = ({
               onClick={() => setCurrentView('my-tickets')}
               className={`${
                 currentView === 'my-tickets'
-                  ? 'text-[#00E676] border-b-2 border-[#00E676]'
-                  : 'text-slate-400 hover:text-white'
-              } py-2 flex items-center gap-1.5 transition cursor-pointer`}
+                  ? 'text-[#F5A623] border-b-2 border-[#F5A623]'
+                  : 'text-zinc-400 hover:text-white'
+              } py-2 flex items-center gap-1.5 transition-colors duration-200 cursor-pointer whitespace-nowrap`}
             >
               <span>My Passes</span>
               {myBookingsCount > 0 && (
-                <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-[#00E676]/20 text-[#00E676] font-bold">
+                <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-[#F5A623]/20 text-[#F5A623] font-bold tabular-nums">
                   {myBookingsCount}
                 </span>
               )}
@@ -83,12 +85,12 @@ export const Navbar: React.FC<NavbarProps> = ({
           <div className="flex items-center gap-1.5">
             <div
               onClick={() => setCurrentView('profile')}
-              className="flex items-center space-x-2.5 p-1.5 pr-3 rounded-xl bg-[#111A2E] border border-[#1E2D4A] hover:border-[#00E676]/50 cursor-pointer transition"
+              className="flex items-center space-x-2.5 p-1.5 pr-3 rounded-xl bg-[#14141B] border border-[#2A2419] hover:border-[#F5A623]/50 cursor-pointer transition"
             >
               <img
                 src={userProfile.avatar}
                 alt="Profile"
-                className="w-8 h-8 rounded-lg object-cover border border-[#00E676]/50"
+                className="w-8 h-8 rounded-lg object-cover border border-[#F5A623]/50"
               />
               <div className="flex flex-col text-left leading-tight">
                 <span className="text-xs font-bold text-white hidden sm:inline">
@@ -105,7 +107,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               type="button"
               onClick={onSwitchTelegram}
               title="Switch Telegram Account"
-              className="px-2.5 py-2.5 rounded-xl bg-[#111A2E] hover:bg-red-500/20 text-slate-400 hover:text-red-300 border border-[#1E2D4A] hover:border-red-500/30 text-xs font-bold transition cursor-pointer"
+              className="px-2.5 py-2.5 rounded-xl bg-[#14141B] hover:bg-red-500/20 text-zinc-400 hover:text-red-300 border border-[#2A2419] hover:border-red-500/30 text-xs font-bold transition cursor-pointer"
             >
               ⇄
             </button>
@@ -114,11 +116,11 @@ export const Navbar: React.FC<NavbarProps> = ({
       </header>
 
       {/* Mobile Bottom Navigation */}
-      <div className="fixed bottom-0 left-0 right-0 z-40 bg-[#0A0F1D]/95 backdrop-blur-lg border-t border-[#1A263D] flex justify-around items-center py-2.5 md:hidden">
+      <div className="fixed bottom-0 left-0 right-0 z-40 bg-[#050507]/95 backdrop-blur-lg border-t border-[#221E15] flex justify-around items-center py-2.5 md:hidden">
         <button
           onClick={() => setCurrentView('home')}
-          className={`flex flex-col items-center text-[10px] font-semibold cursor-pointer ${
-            currentView === 'home' ? 'text-[#00E676]' : 'text-slate-400'
+          className={`flex flex-col items-center text-[10px] font-semibold cursor-pointer transition ${
+            currentView === 'home' ? 'text-[#F5A623]' : 'text-zinc-400'
           }`}
         >
           <span className="text-lg">🏠</span>
@@ -126,8 +128,8 @@ export const Navbar: React.FC<NavbarProps> = ({
         </button>
         <button
           onClick={() => setCurrentView('events')}
-          className={`flex flex-col items-center text-[10px] font-semibold cursor-pointer ${
-            currentView === 'events' ? 'text-[#00E676]' : 'text-slate-400'
+          className={`flex flex-col items-center text-[10px] font-semibold cursor-pointer transition ${
+            currentView === 'events' ? 'text-[#F5A623]' : 'text-zinc-400'
           }`}
         >
           <span className="text-lg">⚽</span>
@@ -135,20 +137,20 @@ export const Navbar: React.FC<NavbarProps> = ({
         </button>
         <button
           onClick={() => setCurrentView('my-tickets')}
-          className={`flex flex-col items-center text-[10px] font-semibold relative cursor-pointer ${
-            currentView === 'my-tickets' ? 'text-[#00E676]' : 'text-slate-400'
+          className={`flex flex-col items-center text-[10px] font-semibold relative cursor-pointer transition ${
+            currentView === 'my-tickets' ? 'text-[#F5A623]' : 'text-zinc-400'
           }`}
         >
           <span className="text-lg">🎟️</span>
           <span>Passes</span>
           {myBookingsCount > 0 && (
-            <span className="absolute -top-1 right-2 w-2 h-2 rounded-full bg-[#00E676]" />
+            <span className="absolute -top-1 right-2 w-2 h-2 rounded-full bg-[#F5A623]" />
           )}
         </button>
         <button
           onClick={() => setCurrentView('profile')}
-          className={`flex flex-col items-center text-[10px] font-semibold cursor-pointer ${
-            currentView === 'profile' ? 'text-[#00E676]' : 'text-slate-400'
+          className={`flex flex-col items-center text-[10px] font-semibold cursor-pointer transition ${
+            currentView === 'profile' ? 'text-[#F5A623]' : 'text-zinc-400'
           }`}
         >
           <span className="text-lg">👤</span>

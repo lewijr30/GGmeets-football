@@ -35,7 +35,7 @@ export const TelegramVerifyGate: React.FC<TelegramVerifyGateProps> = ({
   // Listen for official Telegram Login Widget callback & oauth.telegram.org postMessage
   useEffect(() => {
     const win = window as unknown as Record<string, unknown>;
-    win.__onJCmeetsTelegramAuth = (rawUser: unknown) => {
+    win.__onAddisMeetUpTelegramAuth = (rawUser: unknown) => {
       const verified = normalizeWidgetPayload(rawUser);
       if (verified) {
         onVerified(verified);
@@ -62,7 +62,7 @@ export const TelegramVerifyGate: React.FC<TelegramVerifyGateProps> = ({
 
     window.addEventListener('message', handleMessage);
     return () => {
-      delete win.__onJCmeetsTelegramAuth;
+      delete win.__onAddisMeetUpTelegramAuth;
       window.removeEventListener('message', handleMessage);
     };
   }, [onVerified]);
@@ -81,7 +81,7 @@ export const TelegramVerifyGate: React.FC<TelegramVerifyGateProps> = ({
     script.setAttribute('data-radius', '12');
     script.setAttribute('data-request-access', 'write');
     script.setAttribute('data-userpic', 'true');
-    script.setAttribute('data-onauth', '__onJCmeetsTelegramAuth(user)');
+    script.setAttribute('data-onauth', '__onAddisMeetUpTelegramAuth(user)');
     container.appendChild(script);
 
     return () => {
@@ -92,25 +92,27 @@ export const TelegramVerifyGate: React.FC<TelegramVerifyGateProps> = ({
   const liveMatchesCount = events.length;
 
   return (
-    <div className="min-h-screen bg-[#070B13] text-slate-100 flex flex-col justify-between px-4 py-8 sm:py-12">
-      <div className="max-w-md w-full mx-auto my-auto space-y-6">
+    <div className="min-h-screen bg-[#050507] text-zinc-100 flex flex-col justify-between px-4 py-8 sm:py-12">
+      <div className="max-w-md w-full mx-auto my-auto space-y-6 animate-cinematic-enter">
         {/* Brand Header */}
         <div className="text-center space-y-3">
-          <div className="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-tr from-[#00E676] to-emerald-400 flex items-center justify-center shadow-xl shadow-[#00E676]/20">
-            <span className="text-3xl">⚽</span>
-          </div>
+          <img
+            src="/assets/aistudio/photo_2026-08-07_20-36-32_e157072c.jpg"
+            alt="Addis MeetUp"
+            className="w-24 h-24 mx-auto rounded-2xl object-cover border border-[#F5A623]/30 bg-black shadow-2xl shadow-[#F5A623]/10"
+          />
           <div>
             <h1 className="text-3xl font-extrabold tracking-tight text-white">
-              JC<span className="text-[#00E676]">meets</span>
+              Addis <span className="text-[#F5A623]">MeetUp</span>
             </h1>
-            <p className="text-xs font-bold uppercase tracking-widest text-slate-400 mt-1">
+            <p className="text-xs font-bold uppercase tracking-widest text-zinc-400 mt-1">
               Addis Ababa Pickup Football
             </p>
           </div>
 
           {liveMatchesCount > 0 && (
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-[#00E676]/15 border border-[#00E676]/30 text-[#00E676] text-xs font-extrabold">
-              <span className="w-2 h-2 rounded-full bg-[#00E676] animate-pulse" />
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-[#F5A623]/12 border border-[#F5A623]/30 text-[#F5A623] text-xs font-extrabold tabular-nums">
+              <span className="w-2 h-2 rounded-full bg-[#F5A623] animate-pulse" />
               <span>
                 {liveMatchesCount} Live {liveMatchesCount === 1 ? 'Match' : 'Matches'} Open for
                 Booking
@@ -120,7 +122,7 @@ export const TelegramVerifyGate: React.FC<TelegramVerifyGateProps> = ({
         </div>
 
         {/* Verification Card */}
-        <div className="bg-[#0E1526] border border-[#1A263D] rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6">
+        <div className="bg-[#0D0D12] border border-[#262118] rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6">
           <div className="space-y-2 text-center">
             <div className="inline-flex items-center justify-center w-11 h-11 rounded-xl bg-[#2AABEE]/15 border border-[#2AABEE]/30 text-[#2AABEE] text-xl font-bold mb-1">
               ✈️
@@ -128,7 +130,7 @@ export const TelegramVerifyGate: React.FC<TelegramVerifyGateProps> = ({
             <h2 className="text-xl font-extrabold text-white">
               Verify Your Telegram Account
             </h2>
-            <p className="text-xs text-slate-400 leading-relaxed">
+            <p className="text-xs text-zinc-400 leading-relaxed">
               Every Telegram account gets its own unique player profile and private match passes.
               Verify your Telegram account below to browse and book games.
             </p>
@@ -136,7 +138,7 @@ export const TelegramVerifyGate: React.FC<TelegramVerifyGateProps> = ({
 
           {detectedWebAppAccount ? (
             <div className="space-y-4">
-              <div className="p-4 rounded-2xl bg-[#080D1A] border border-[#2AABEE]/40 flex items-center gap-3.5">
+              <div className="p-4 rounded-2xl bg-[#14141B] border border-[#2AABEE]/40 flex items-center gap-3.5">
                 {detectedWebAppAccount.photoUrl ? (
                   <img
                     src={detectedWebAppAccount.photoUrl}
@@ -155,7 +157,7 @@ export const TelegramVerifyGate: React.FC<TelegramVerifyGateProps> = ({
                   <p className="text-sm font-extrabold text-white truncate">
                     {getTelegramDisplayFullName(detectedWebAppAccount)}
                   </p>
-                  <p className="text-xs text-slate-400 font-mono truncate">
+                  <p className="text-xs text-zinc-400 font-mono truncate">
                     {formatTelegramBadge(detectedWebAppAccount)} • ID #{detectedWebAppAccount.id}
                   </p>
                 </div>
@@ -164,7 +166,7 @@ export const TelegramVerifyGate: React.FC<TelegramVerifyGateProps> = ({
               <button
                 type="button"
                 onClick={() => onVerified(detectedWebAppAccount)}
-                className="w-full py-4 rounded-2xl bg-[#00E676] hover:bg-[#00c965] text-black font-extrabold text-xs uppercase tracking-wider shadow-xl shadow-[#00E676]/25 transition cursor-pointer"
+                className="w-full py-4 rounded-2xl bg-[#F5A623] hover:bg-[#FFB830] text-black font-extrabold text-xs uppercase tracking-wider shadow-xl shadow-[#F5A623]/20 transition cursor-pointer"
               >
                 ✓ Continue as {formatTelegramBadge(detectedWebAppAccount)}
               </button>
@@ -182,39 +184,39 @@ export const TelegramVerifyGate: React.FC<TelegramVerifyGateProps> = ({
                   <span className="text-base">✈️</span>
                   <span>Open & Verify in Telegram (@{activeBotUsername})</span>
                 </a>
-                <p className="text-[11px] text-slate-400 text-center">
-                  Tap <strong className="text-slate-200">&ldquo;⚽ Book Match&rdquo;</strong> inside{' '}
+                <p className="text-[11px] text-zinc-400 text-center">
+                  Tap <strong className="text-zinc-200">&ldquo;⚽ Book Match&rdquo;</strong> inside{' '}
                   <span className="font-mono text-[#2AABEE]">@{activeBotUsername}</span> on your own
                   Telegram app for instant automatic verification.
                 </p>
               </div>
 
               <div className="flex items-center gap-3">
-                <div className="h-px flex-1 bg-[#1A263D]" />
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                <div className="h-px flex-1 bg-[#221E15]" />
+                <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
                   Or Verify in Browser
                 </span>
-                <div className="h-px flex-1 bg-[#1A263D]" />
+                <div className="h-px flex-1 bg-[#221E15]" />
               </div>
 
               {/* Official Telegram Login Widget */}
-              <div className="p-4 rounded-2xl bg-[#080D1A] border border-[#1E2D4A] flex flex-col items-center justify-center space-y-2.5 min-h-[84px]">
+              <div className="p-4 rounded-2xl bg-[#14141B] border border-[#2A2419] flex flex-col items-center justify-center space-y-2.5 min-h-[84px]">
                 <div ref={widgetContainerRef} className="flex items-center justify-center" />
-                <p className="text-[10px] text-slate-400 text-center leading-relaxed">
+                <p className="text-[10px] text-zinc-400 text-center leading-relaxed">
                   Logging in with a different Telegram account on this browser? Click{' '}
-                  <strong className="text-slate-200">&ldquo;Not you?&rdquo;</strong> under the
+                  <strong className="text-zinc-200">&ldquo;Not you?&rdquo;</strong> under the
                   button to switch accounts.
                 </p>
               </div>
             </div>
           ) : (
             <div className="space-y-4">
-              <div className="p-4 rounded-2xl bg-[#080D1A] border border-[#1E2D4A] text-left space-y-2">
-                <p className="text-xs font-extrabold text-amber-300">
+              <div className="p-4 rounded-2xl bg-[#14141B] border border-[#2A2419] text-left space-y-2">
+                <p className="text-xs font-extrabold text-[#FFB830]">
                   ⚙️ Telegram Bot Connection Pending
                 </p>
-                <p className="text-xs text-slate-400 leading-relaxed">
-                  Open <strong className="text-white">JCmeets</strong> directly from our official
+                <p className="text-xs text-zinc-400 leading-relaxed">
+                  Open <strong className="text-white">Addis MeetUp</strong> directly from our official
                   Telegram Bot Mini App to verify your Telegram account automatically.
                 </p>
               </div>
@@ -222,7 +224,7 @@ export const TelegramVerifyGate: React.FC<TelegramVerifyGateProps> = ({
               <button
                 type="button"
                 onClick={onNavigateAdmin}
-                className="w-full py-3 rounded-xl bg-[#111A2E] hover:bg-[#16233B] text-slate-300 border border-[#1E2D4A] text-xs font-bold transition cursor-pointer"
+                className="w-full py-3 rounded-xl bg-[#14141B] hover:border-[#F5A623]/50 text-zinc-300 border border-[#2A2419] text-xs font-bold transition cursor-pointer"
               >
                 🛡️ Host Admin: Connect @BotFather Bot →
               </button>
@@ -230,18 +232,18 @@ export const TelegramVerifyGate: React.FC<TelegramVerifyGateProps> = ({
           )}
 
           {/* Security / How-It-Works Footer */}
-          <div className="pt-4 border-t border-[#1A263D] grid grid-cols-3 gap-2 text-center">
-            <div className="p-2 rounded-xl bg-[#080D1A] border border-[#162032]">
+          <div className="pt-4 border-t border-[#221E15] grid grid-cols-3 gap-2 text-center">
+            <div className="p-2 rounded-xl bg-[#14141B] border border-[#262118]">
               <p className="text-sm">✈️</p>
-              <p className="text-[10px] font-bold text-slate-300 mt-0.5">1. Verify TG</p>
+              <p className="text-[10px] font-bold text-zinc-300 mt-0.5">1. Verify TG</p>
             </div>
-            <div className="p-2 rounded-xl bg-[#080D1A] border border-[#162032]">
+            <div className="p-2 rounded-xl bg-[#14141B] border border-[#262118]">
               <p className="text-sm">📤</p>
-              <p className="text-[10px] font-bold text-slate-300 mt-0.5">2. Send Receipt</p>
+              <p className="text-[10px] font-bold text-zinc-300 mt-0.5">2. Send Receipt</p>
             </div>
-            <div className="p-2 rounded-xl bg-[#080D1A] border border-[#162032]">
+            <div className="p-2 rounded-xl bg-[#14141B] border border-[#262118]">
               <p className="text-sm">🎟️</p>
-              <p className="text-[10px] font-bold text-slate-300 mt-0.5">3. Get Pass</p>
+              <p className="text-[10px] font-bold text-zinc-300 mt-0.5">3. Get Pass</p>
             </div>
           </div>
         </div>
@@ -252,7 +254,7 @@ export const TelegramVerifyGate: React.FC<TelegramVerifyGateProps> = ({
         <button
           type="button"
           onClick={onNavigateAdmin}
-          className="text-[11px] font-semibold text-slate-500 hover:text-slate-300 transition cursor-pointer"
+          className="text-[11px] font-semibold text-zinc-500 hover:text-[#F5A623] transition cursor-pointer"
         >
           Host Admin Panel
         </button>

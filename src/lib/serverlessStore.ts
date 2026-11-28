@@ -492,7 +492,7 @@ export async function saveTelegramBotConfigServerless(
     return { error: 'Bot ID must be a valid numeric Telegram Bot ID (e.g. 7123456789).' };
   }
   if (!/^[a-zA-Z0-9_]{3,64}$/.test(cleanUsername)) {
-    return { error: 'Bot username must be a valid Telegram handle without @ (e.g. GGmeetsBot).' };
+    return { error: 'Bot username must be a valid Telegram handle without @ (e.g. AddisMeetUpBot).' };
   }
 
   const configPath = 'booking_config/telegram_bot';
@@ -1181,6 +1181,119 @@ export async function updateMatchLimitServerless(
       handleFirestoreError(error, OperationType.UPDATE, `matches/${matchId}`);
     }
     return { error: 'Failed to update booking limit.' };
+  }
+}
+
+export async function updateMatchDetailsServerless(
+  inboxKey: string,
+  eventId: string,
+  updates: {
+    title: string;
+    event_type: string;
+    date: string;
+    time: string;
+    location: string;
+    price: number;
+    total_spots: number;
+    image_url: string;
+    description: string;
+    amenities?: string[];
+  }
+): Promise<{ error?: string }> {
+  const matchId = sanitizeFirestoreId(eventId, 'm');
+  const title = String(updates.title || '').trim().slice(0, MAX_TITLE_LENGTH);
+  const location = String(updates.location || '').trim().slice(0, MAX_LOCATION_LENGTH);
+  const date = String(updates.date || '').trim().slice(0, MAX_DATE_LENGTH);
+  const time = String(updates.time || '').trim().slice(0, MAX_TIME_LENGTH);
+
+  if (!title || !location || !date || !time) {
+    return { error: 'Match title, date, time, and pitch location are required.' };
+  }
+
+  const requestedLimit = Math.round(Number(updates.total_spots) || 0);
+  if (requestedLimit < 1 || requestedLimit > 200) {
+    return { error: 'Booking limit must be between 1 and 200.' };
+  }
+
+  let matchSnap;
+  try {
+    matchSnap = await getDoc(doc(db, 'matches', matchId));
+  } catch (error) {
+    if (isFirestorePermissionError(error)) {
+      handleFirestoreError(error, OperationType.GET, `matches/${matchId}`);
+    }
+    return { error: 'Could not load current match details.' };
+  }
+
+  if (!matchSnap.exists()) {
+    return { error: 'Match not found.' };
+  }
+
+  const existingMatch = matchSnap.data() as Record<string, unknown>;
+  const activeSpots =
+    Math.max(0, Math.round(Number(existingMatch.verified_spots) || 0)) +
+    Math.max(0, Math.round(Number(existingMatch.pending_spots) || 0));
+
+  if (requestedLimit < activeSpots) {
+    return {
+      error: `Booking limit (${requestedLimit}) cannot be lower than active booked/pending spots (${activeSpots}).`,
+    };
+  }
+
+  const eventType = ['5-a-side', '7-a-side', 'Full Field'].includes(String(updates.event_type))
+    ? String(updates.event_type)
+    : '5-a-side';
+  const price = Math.max(0, Math.min(100000, Number(updates.price) || 0));
+  const rawImage = String(updates.image_url || '').trim();
+  const fallbackImage = String(
+    existingMatch.image_url || 'https://images.unsplash.com/photo-1574629810360-7efbbe195018?w=700'
+  );
+  const imageUrl = (rawImage.length >= 5 ? rawImage : fallbackImage).slice(0, MAX_IMAGE_LENGTH);
+  const description = String(updates.description || '')
+    .trim()
+    .slice(0, MAX_DESCRIPTION_LENGTH);
+
+  const existingAmenities = Array.isArray(existingMatch.amenities)
+    ? (existingMatch.amenities as unknown[]).map((a) => String(a).trim().slice(0, 60)).filter(Boolean)
+    : [];
+  const nextAmenities = Array.isArray(updates.amenities)
+    ? updates.amenities
+        .map((a) => String(a).trim().slice(0, 60))
+        .filter(Boolean)
+        .slice(0, 10)
+    : existingAmenities.slice(0, 10);
+
+  const opId = makeOpIdBrowser();
+  const batch = writeBatch(db);
+  batch.set(doc(db, 'admin_ops', opId), {
+    id: opId,
+    adminKey: inboxKey,
+    action: 'update_match',
+    createdAt: serverTimestamp(),
+  });
+  batch.update(doc(db, 'matches', matchId), {
+    title,
+    event_type: eventType,
+    date,
+    time,
+    location,
+    price,
+    total_spots: requestedLimit,
+    image_url: imageUrl,
+    description,
+    amenities: nextAmenities,
+    lastAdminOpId: opId,
+    updatedAt: serverTimestamp(),
+  });
+
+  try {
+    await batch.commit();
+    return {};
+  } catch (error) {
+    if (isFirestorePermissionError(error)) {
+      handleFirestoreError(error, OperationType.UPDATE, `matches/${matchId}`);
+    }
+    return { error: 'Could not save match changes right now.' };
   }
 }
 

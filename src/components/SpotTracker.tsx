@@ -18,13 +18,13 @@ export const SpotTracker: React.FC<SpotTrackerProps> = ({
   const statusColorClass = isFull
     ? 'text-red-400'
     : isAlmostFull
-      ? 'text-amber-400'
-      : 'text-[#00E676]';
+      ? 'text-[#FFB830]'
+      : 'text-[#F5A623]';
 
   const statusLabel = isFull
-    ? '🔒 Limit Reached • Booking Closed'
+    ? '🔒 Limit Reached · Booking Closed'
     : isAlmostFull
-      ? `🔥 Filling Fast • ${spotsLeft} spot${spotsLeft === 1 ? '' : 's'} left`
+      ? `🔥 Filling Fast · ${spotsLeft} spot${spotsLeft === 1 ? '' : 's'} left`
       : `${spotsLeft} spot${spotsLeft === 1 ? '' : 's'} available`;
 
   const verifiedWidth = Math.min(100, (verifiedSpots / totalSpots) * 100);
@@ -34,7 +34,7 @@ export const SpotTracker: React.FC<SpotTrackerProps> = ({
     <div className="space-y-2">
       <div className="flex justify-between items-center text-xs gap-2">
         <span className={`font-extrabold ${statusColorClass}`}>{statusLabel}</span>
-        <span className="text-slate-300 font-mono text-[11px] font-bold shrink-0">
+        <span className="text-zinc-300 font-mono text-[11px] font-bold shrink-0 tabular-nums">
           {takenSpots}/{totalSpots} booked
         </span>
       </div>
@@ -47,10 +47,10 @@ export const SpotTracker: React.FC<SpotTrackerProps> = ({
             const slotClass = isFull
               ? 'bg-red-500'
               : isVerifiedSlot
-                ? 'bg-[#00E676]'
+                ? 'bg-[#F5A623]'
                 : isPendingSlot
-                  ? 'bg-amber-400 animate-pulse'
-                  : 'bg-[#162032]';
+                  ? 'bg-amber-300/80'
+                  : 'bg-[#1D1B16]';
             return (
               <div
                 key={idx}
@@ -61,7 +61,7 @@ export const SpotTracker: React.FC<SpotTrackerProps> = ({
         </div>
       ) : (
         <svg
-          className="w-full h-2.5 rounded-full bg-[#162032] overflow-hidden block"
+          className="w-full h-2.5 rounded-full bg-[#1D1B16] overflow-hidden block"
           viewBox="0 0 100 10"
           preserveAspectRatio="none"
         >
@@ -74,7 +74,7 @@ export const SpotTracker: React.FC<SpotTrackerProps> = ({
                 y="0"
                 width={verifiedWidth}
                 height="10"
-                className="fill-[#00E676] transition-all duration-500"
+                className="fill-[#F5A623] transition-all duration-500"
               />
               {pendingWidth > 0 && (
                 <rect
@@ -82,7 +82,7 @@ export const SpotTracker: React.FC<SpotTrackerProps> = ({
                   y="0"
                   width={pendingWidth}
                   height="10"
-                  className="fill-amber-400 transition-all duration-500"
+                  className="fill-amber-200 transition-all duration-500"
                 />
               )}
             </>
@@ -91,13 +91,12 @@ export const SpotTracker: React.FC<SpotTrackerProps> = ({
       )}
 
       {showBreakdown && pendingSpots > 0 && (
-        <div className="flex items-center gap-3 text-[10px] text-slate-400 font-semibold">
-          <span className="inline-flex items-center gap-1">
-            <span className="w-2 h-2 rounded-full bg-[#00E676]" />
+        <div className="flex items-center gap-3 text-[10px] text-zinc-400 font-semibold tabular-nums">
+          <span className="inline-flex items-center gap-1 text-[#F5A623]">
             {verifiedSpots} Verified
           </span>
-          <span className="inline-flex items-center gap-1 text-amber-300">
-            <span className="w-2 h-2 rounded-full bg-amber-400" />
+          <span className="text-zinc-600">·</span>
+          <span className="inline-flex items-center gap-1 text-amber-200">
             {pendingSpots} Pending Review
           </span>
         </div>

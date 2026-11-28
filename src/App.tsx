@@ -38,6 +38,7 @@ import {
   submitPlayerBookingServerless,
   unlockAdminServerless,
   updateBookingStatusServerless,
+  updateMatchDetailsServerless,
   updateMatchLimitServerless,
 } from './lib/serverlessStore';
 import {
@@ -107,14 +108,6 @@ function getPublicClientUrl(): string {
   const origin = window.location.origin;
   if (origin.includes('ais-dev-')) {
     return origin.replace('ais-dev-', 'ais-pre-');
-  }
-  return origin;
-}
-
-function getDevClientUrl(): string {
-  const origin = window.location.origin;
-  if (origin.includes('ais-pre-')) {
-    return origin.replace('ais-pre-', 'ais-dev-');
   }
   return origin;
 }
@@ -499,7 +492,7 @@ export function App() {
         for (const nb of newlySubmittedPending) {
           try {
             const tgSuffix = nb.telegram_username ? ` (@${nb.telegram_username})` : '';
-            new Notification('⚽ New Payment Screenshot — JCmeets', {
+            new Notification('⚽ New Payment Screenshot — Addis MeetUp', {
               body: `${nb.player_name}${tgSuffix} sent ${nb.amount} ETB (${nb.payment_method}) for ${nb.match_title}`,
             });
           } catch {
@@ -633,11 +626,11 @@ export function App() {
   // Update browser tab title dynamically when Admin has pending approvals
   useEffect(() => {
     if (isAdminRoute && isAdminUnlocked && pendingCount > 0) {
-      document.title = `(${pendingCount}) 🔔 Payment Pending — JCmeets Admin`;
+      document.title = `(${pendingCount}) 🔔 Payment Pending — Addis MeetUp Admin`;
     } else if (isAdminRoute) {
-      document.title = 'JCmeets — Host Admin';
+      document.title = 'Addis MeetUp — Host Admin';
     } else {
-      document.title = 'JCmeets — Addis Ababa Football Meetup';
+      document.title = 'Addis MeetUp — Addis Ababa Football Meetup';
     }
   }, [isAdminRoute, isAdminUnlocked, pendingCount]);
 
@@ -1013,6 +1006,35 @@ export function App() {
     }
   };
 
+  // Host Admin edits full match details directly in Firestore
+  const handleUpdateMatch = async (
+    eventId: string,
+    updates: {
+      title: string;
+      event_type: string;
+      date: string;
+      time: string;
+      location: string;
+      price: number;
+      total_spots: number;
+      image_url: string;
+      description: string;
+      amenities: string[];
+    }
+  ): Promise<string | null> => {
+    if (!adminContext) {
+      return 'Admin session is locked.';
+    }
+
+    const { error } = await updateMatchDetailsServerless(adminContext.inboxKey, eventId, updates);
+    if (error) {
+      showToast(`⚠️ ${error}`);
+      return error;
+    }
+    showToast('✅ Match details updated live!');
+    return null;
+  };
+
   const handleSaveProfile = (updatedProfile: UserProfile) => {
     if (!telegramAccount) return;
     const scoped: UserProfile = {
@@ -1037,11 +1059,6 @@ export function App() {
     });
   }, [events, activeCategory, searchQuery]);
 
-  const filteredAdminBookings = useMemo(() => {
-    if (approvalFilter === 'all') return bookings;
-    return bookings.filter((b) => b.status === approvalFilter);
-  }, [bookings, approvalFilter]);
-
   const openReceiptInspectorForBooking = (booking: Booking) => {
     setInspectedBooking(booking);
     setViewReceiptUrl(booking.screenshot_url);
@@ -1056,7 +1073,7 @@ export function App() {
   if (isAdminRoute) {
     if (isCheckingLock) {
       return (
-        <div className="min-h-screen bg-[#070B13] flex items-center justify-center text-slate-400 text-xs font-bold">
+        <div className="min-h-screen bg-[#050507] flex items-center justify-center text-zinc-400 text-xs font-bold">
           Checking Admin Lock...
         </div>
       );
@@ -1066,7 +1083,7 @@ export function App() {
       return (
         <>
           {toastMessage && (
-            <div className="fixed top-5 right-5 z-[100] bg-[#00E676] text-black font-extrabold px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-3">
+            <div className="fixed top-5 right-5 z-[100] bg-[#F5A623] text-black font-extrabold px-5 py-3 rounded-2xl shadow-2xl shadow-[#F5A623]/20 flex items-center gap-3 animate-modal-in">
               <span>{toastMessage}</span>
             </div>
           )}
@@ -1074,16 +1091,15 @@ export function App() {
             isConfigured={isPasswordConfigured}
             onUnlock={handleUnlockAdmin}
             onSetupPassword={handleSetupAdminPassword}
-            onNavigateHome={() => navigate('/')}
           />
         </>
       );
     }
 
     return (
-      <div className="flex flex-col min-h-screen bg-[#070B13] text-slate-100">
+      <div className="flex flex-col min-h-screen bg-[#050507] text-zinc-100">
         {toastMessage && (
-          <div className="fixed top-5 right-5 z-[100] bg-[#00E676] text-black font-extrabold px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-3">
+          <div className="fixed top-5 right-5 z-[100] bg-[#F5A623] text-black font-extrabold px-5 py-3 rounded-2xl shadow-2xl shadow-[#F5A623]/20 flex items-center gap-3 animate-modal-in">
             <span>{toastMessage}</span>
           </div>
         )}
@@ -1094,17 +1110,17 @@ export function App() {
             {liveAdminAlerts.map((alertItem) => (
               <div
                 key={alertItem.id}
-                className="bg-[#0E1526] border-2 border-[#00E676] rounded-2xl p-4 shadow-2xl flex items-start gap-3.5"
+                className="bg-[#0D0D12] border-2 border-[#F5A623] rounded-2xl p-4 shadow-2xl shadow-[#F5A623]/15 flex items-start gap-3.5 animate-modal-in"
               >
                 <img
                   onClick={() => openReceiptInspectorForBooking(alertItem)}
                   src={alertItem.screenshot_url}
                   alt="Incoming Receipt"
-                  className="w-16 h-16 rounded-xl object-cover border border-[#00E676] shrink-0 cursor-pointer"
+                  className="w-16 h-16 rounded-xl object-cover border border-[#F5A623]/60 shrink-0 cursor-pointer"
                 />
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-2">
-                    <p className="text-xs font-extrabold uppercase tracking-wider text-[#00E676]">
+                    <p className="text-xs font-extrabold uppercase tracking-wider text-[#F5A623]">
                       New Payment Screenshot!
                     </p>
                     <button
@@ -1112,15 +1128,15 @@ export function App() {
                       onClick={() =>
                         setLiveAdminAlerts((prev) => prev.filter((x) => x.id !== alertItem.id))
                       }
-                      className="text-slate-400 hover:text-white text-xs font-bold cursor-pointer"
+                      className="text-zinc-400 hover:text-white text-xs font-bold cursor-pointer"
                     >
                       ✕
                     </button>
                   </div>
-                  <p className="text-sm font-extrabold text-white truncate mt-0.5">
+                  <p className="text-sm font-extrabold text-white truncate mt-0.5 tabular-nums">
                     {alertItem.player_name} • {alertItem.amount} ETB ({alertItem.payment_method})
                   </p>
-                  <p className="text-[11px] text-slate-400 truncate">
+                  <p className="text-[11px] text-zinc-400 truncate">
                     {alertItem.match_title} • 📞 {alertItem.player_phone}
                     {alertItem.telegram_username
                       ? ` • ✈️ @${alertItem.telegram_username}`
@@ -1132,7 +1148,7 @@ export function App() {
                     <button
                       type="button"
                       onClick={() => openReceiptInspectorForBooking(alertItem)}
-                      className="px-3 py-1.5 rounded-lg bg-[#111A2E] text-white border border-[#1E2D4A] font-bold text-[11px] cursor-pointer hover:bg-[#16233B]"
+                      className="px-3 py-1.5 rounded-lg bg-[#14141B] text-white border border-[#2A2419] font-bold text-[11px] cursor-pointer hover:border-[#F5A623]/50 transition"
                     >
                       🖼️ View Screenshot
                     </button>
@@ -1141,7 +1157,7 @@ export function App() {
                       onClick={() =>
                         handleUpdatePaymentStatus(alertItem.id, alertItem.event_id, 'approved')
                       }
-                      className="px-3 py-1.5 rounded-lg bg-[#00E676] text-black font-extrabold text-[11px] cursor-pointer hover:bg-[#00c965]"
+                      className="px-3 py-1.5 rounded-lg bg-[#F5A623] text-black font-extrabold text-[11px] cursor-pointer hover:bg-[#FFB830] transition"
                     >
                       Approve ✓
                     </button>
@@ -1152,66 +1168,56 @@ export function App() {
           </div>
         )}
 
-        <header className="sticky top-0 z-40 backdrop-blur-xl bg-[#070B13]/90 border-b border-[#162032]">
+        <header className="sticky top-0 z-40 backdrop-blur-xl bg-[#050507]/90 border-b border-[#221E15]">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
             <div className="flex items-center space-x-3">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#00E676] to-emerald-400 flex items-center justify-center shadow-lg shadow-[#00E676]/20 relative">
-                <span className="text-black font-extrabold text-xl">🛡️</span>
+              <div className="w-10 h-10 rounded-xl relative shrink-0">
+                <img
+                  src="/assets/aistudio/photo_2026-08-07_20-36-32_e157072c.jpg"
+                  alt="Addis MeetUp"
+                  className="w-10 h-10 rounded-xl object-cover border border-[#F5A623]/30 bg-black shadow-lg shadow-[#F5A623]/10"
+                />
                 {pendingCount > 0 && (
-                  <span className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-red-600 text-white text-[10px] font-black flex items-center justify-center animate-pulse">
+                  <span className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-red-600 text-white text-[10px] font-black flex items-center justify-center tabular-nums">
                     {pendingCount}
                   </span>
                 )}
               </div>
               <div className="flex flex-col">
-                <span className="font-extrabold text-xl tracking-tight text-white leading-none">
-                  JC<span className="text-[#00E676]">meets</span> Admin
+                <span className="font-extrabold text-xl tracking-tight text-white leading-none whitespace-nowrap">
+                  Addis <span className="text-[#F5A623]">MeetUp</span> Admin
                 </span>
-                <span className="text-[10px] text-[#00E676] font-bold tracking-wider uppercase">
-                  ● Live Cloud Sync Active
+                <span className="text-[10px] text-zinc-400 font-semibold tracking-wider uppercase">
+                  Host Control Panel
                 </span>
               </div>
             </div>
 
             <div className="flex items-center gap-2 flex-wrap justify-end">
-              <button
-                type="button"
-                onClick={() => handleCopyText(getPublicClientUrl(), 'Telegram / Client App Link')}
-                className="px-3 py-2 rounded-xl bg-[#00E676]/15 hover:bg-[#00E676]/25 text-[#00E676] border border-[#00E676]/30 text-xs font-extrabold transition cursor-pointer"
-              >
-                🔗 Copy Client Link
-              </button>
               {browserNotifPermission !== 'granted' ? (
                 <button
                   type="button"
                   onClick={handleRequestBrowserNotifications}
-                  className="px-3 py-2 rounded-xl bg-[#111A2E] hover:bg-[#16233B] text-slate-200 border border-[#1E2D4A] text-xs font-bold transition cursor-pointer"
+                  className="px-3 py-2 rounded-xl bg-[#14141B] hover:border-[#F5A623]/50 text-zinc-200 border border-[#2A2419] text-xs font-bold transition cursor-pointer whitespace-nowrap"
                 >
                   🔔 Enable Alerts
                 </button>
               ) : (
-                <span className="hidden sm:inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-[#111A2E] border border-[#1E2D4A] text-[11px] font-bold text-[#00E676]">
+                <span className="hidden sm:inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-[#14141B] border border-[#2A2419] text-[11px] font-bold text-[#F5A623] whitespace-nowrap">
                   🔔 Alerts On
                 </span>
               )}
               <button
                 type="button"
-                onClick={() => navigate('/')}
-                className="px-3 py-2 rounded-xl bg-[#111A2E] hover:bg-[#16233B] text-slate-300 border border-[#1E2D4A] text-xs font-bold transition cursor-pointer"
-              >
-                ← Client Page
-              </button>
-              <button
-                type="button"
                 onClick={() => setChangePasswordOpen(true)}
-                className="px-3 py-2 rounded-xl bg-[#111A2E] hover:bg-[#16233B] text-slate-300 border border-[#1E2D4A] text-xs font-bold transition cursor-pointer"
+                className="px-3 py-2 rounded-xl bg-[#14141B] hover:border-[#F5A623]/50 text-zinc-200 border border-[#2A2419] text-xs font-bold transition cursor-pointer whitespace-nowrap"
               >
                 🔑 Password
               </button>
               <button
                 type="button"
                 onClick={handleLockAdmin}
-                className="px-3 py-2 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 text-amber-300 border border-amber-400/30 text-xs font-extrabold transition cursor-pointer"
+                className="px-3 py-2 rounded-xl bg-[#F5A623]/15 hover:bg-[#F5A623]/25 text-[#F5A623] border border-[#F5A623]/35 text-xs font-extrabold transition cursor-pointer whitespace-nowrap"
               >
                 🔒 Lock
               </button>
@@ -1224,17 +1230,15 @@ export function App() {
           setAdminTab={setAdminTab}
           approvalFilter={approvalFilter}
           setApprovalFilter={setApprovalFilter}
-          filteredAdminBookings={filteredAdminBookings}
           allBookings={bookings}
           pendingCount={pendingCount}
           events={events}
           telegramBotConfig={telegramBotConfig}
           publicClientUrl={getPublicClientUrl()}
-          devClientUrl={getDevClientUrl()}
           onSaveTelegramBotConfig={handleSaveTelegramBotConfig}
-          onCopyText={handleCopyText}
           onUpdatePaymentStatus={handleUpdatePaymentStatus}
           onCreateMatch={handleCreateMatch}
+          onUpdateMatch={handleUpdateMatch}
           onUpdateMatchLimit={handleUpdateMatchLimit}
           onRequestDeleteMatch={(match) => setMatchToDelete(match)}
           onInspectReceipt={openReceiptInspectorForBooking}
@@ -1274,7 +1278,7 @@ export function App() {
     return (
       <>
         {toastMessage && (
-          <div className="fixed top-5 right-5 z-[100] bg-[#00E676] text-black font-extrabold px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-3">
+          <div className="fixed top-5 right-5 z-[100] bg-[#F5A623] text-black font-extrabold px-5 py-3 rounded-2xl shadow-2xl shadow-[#F5A623]/20 flex items-center gap-3 animate-modal-in">
             <span>{toastMessage}</span>
           </div>
         )}
@@ -1290,9 +1294,9 @@ export function App() {
   }
 
   return (
-    <div className="flex flex-col min-h-screen text-slate-100">
+    <div className="flex flex-col min-h-screen bg-[#050507] text-zinc-100">
       {toastMessage && (
-        <div className="fixed top-5 right-5 z-[100] bg-[#00E676] text-black font-extrabold px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-3">
+        <div className="fixed top-5 right-5 z-[100] bg-[#F5A623] text-black font-extrabold px-5 py-3 rounded-2xl shadow-2xl shadow-[#F5A623]/20 flex items-center gap-3 animate-modal-in">
           <span>{toastMessage}</span>
         </div>
       )}
@@ -1307,53 +1311,55 @@ export function App() {
         onSwitchTelegram={handleDisconnectTelegram}
       />
 
-      {currentView === 'home' && (
-        <HomeView
-          events={events}
-          bookings={bookings}
-          setCurrentView={setCurrentView}
-          onOpenDetail={(event) => setDetailModalEventId(event.id)}
-          onOpenBooking={openBookingModalForEvent}
-        />
-      )}
+      <div key={currentView} className="flex-1 flex flex-col animate-cinematic-enter">
+        {currentView === 'home' && (
+          <HomeView
+            events={events}
+            bookings={bookings}
+            setCurrentView={setCurrentView}
+            onOpenDetail={(event) => setDetailModalEventId(event.id)}
+            onOpenBooking={openBookingModalForEvent}
+          />
+        )}
 
-      {currentView === 'events' && (
-        <EventsView
-          events={filteredEvents}
-          bookings={bookings}
-          activeCategory={activeCategory}
-          setActiveCategory={setActiveCategory}
-          searchQuery={searchQuery}
-          setSearchQuery={setSearchQuery}
-          onOpenDetail={(event) => setDetailModalEventId(event.id)}
-          onOpenBooking={openBookingModalForEvent}
-        />
-      )}
+        {currentView === 'events' && (
+          <EventsView
+            events={filteredEvents}
+            bookings={bookings}
+            activeCategory={activeCategory}
+            setActiveCategory={setActiveCategory}
+            searchQuery={searchQuery}
+            setSearchQuery={setSearchQuery}
+            onOpenDetail={(event) => setDetailModalEventId(event.id)}
+            onOpenBooking={openBookingModalForEvent}
+          />
+        )}
 
-      {currentView === 'my-tickets' && (
-        <MyPassesView
-          key={`passes-${telegramAccount.id}`}
-          bookings={myLocalPasses}
-          events={events}
-          telegramAccount={telegramAccount}
-          setCurrentView={setCurrentView}
-          onViewReceipt={(url) => {
-            setInspectedBooking(null);
-            setViewReceiptUrl(url);
-          }}
-        />
-      )}
+        {currentView === 'my-tickets' && (
+          <MyPassesView
+            key={`passes-${telegramAccount.id}`}
+            bookings={myLocalPasses}
+            events={events}
+            telegramAccount={telegramAccount}
+            setCurrentView={setCurrentView}
+            onViewReceipt={(url) => {
+              setInspectedBooking(null);
+              setViewReceiptUrl(url);
+            }}
+          />
+        )}
 
-      {currentView === 'profile' && (
-        <ProfileView
-          key={`profile-${telegramAccount.id}`}
-          userProfile={userProfile}
-          telegramAccount={telegramAccount}
-          onSaveProfile={handleSaveProfile}
-          onDisconnectTelegram={handleDisconnectTelegram}
-          onFileUpload={handleFileUpload}
-        />
-      )}
+        {currentView === 'profile' && (
+          <ProfileView
+            key={`profile-${telegramAccount.id}`}
+            userProfile={userProfile}
+            telegramAccount={telegramAccount}
+            onSaveProfile={handleSaveProfile}
+            onDisconnectTelegram={handleDisconnectTelegram}
+            onFileUpload={handleFileUpload}
+          />
+        )}
+      </div>
 
       {bookingModalOpen && selectedEvent && (
         <BookingModal

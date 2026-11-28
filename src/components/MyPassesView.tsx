@@ -18,32 +18,32 @@ export const MyPassesView: React.FC<MyPassesViewProps> = ({
   onViewReceipt,
 }) => {
   return (
-    <main className="flex-1 max-w-4xl mx-auto px-4 sm:px-6 py-10 w-full">
+    <main className="flex-1 max-w-4xl mx-auto px-4 sm:px-6 py-10 w-full pb-24 md:pb-12">
       <div className="flex items-center justify-between gap-3 mb-8 flex-wrap">
         <div>
-          <h2 className="text-3xl font-extrabold text-white">My Match Passes</h2>
-          <p className="text-slate-400 text-xs sm:text-sm mt-1">
+          <h2 className="text-3xl font-extrabold text-white tracking-tight">My Match Passes</h2>
+          <p className="text-zinc-400 text-xs sm:text-sm mt-1">
             Private passes for{' '}
             <span className="font-mono font-bold text-[#2AABEE]">
               ✈️ {formatTelegramBadge(telegramAccount)}
             </span>{' '}
-            <span className="font-mono text-slate-500">(ID #{telegramAccount.id})</span>
+            <span className="font-mono text-zinc-500">(ID #{telegramAccount.id})</span>
           </p>
         </div>
         <button
           type="button"
           onClick={() => setCurrentView('events')}
-          className="px-4 py-2 bg-[#111A2E] hover:bg-[#16233B] text-slate-300 border border-[#1E2D4A] rounded-xl text-xs font-bold cursor-pointer"
+          className="px-4 py-2 bg-[#14141B] hover:border-[#F5A623]/50 text-zinc-200 border border-[#2A2419] rounded-xl text-xs font-bold cursor-pointer transition"
         >
           + Join Another
         </button>
       </div>
 
       {bookings.length === 0 ? (
-        <div className="p-12 text-center bg-[#0E1526] rounded-3xl border border-[#1A263D] space-y-4">
+        <div className="p-12 text-center bg-[#0D0D12] rounded-3xl border border-[#262118] space-y-4">
           <div className="text-5xl">🎟️</div>
           <h3 className="text-xl font-bold text-white">No Match Passes Yet</h3>
-          <p className="text-slate-400 text-xs max-w-sm mx-auto">
+          <p className="text-zinc-400 text-xs max-w-sm mx-auto">
             No bookings have been made with{' '}
             <span className="font-mono text-[#2AABEE]">{formatTelegramBadge(telegramAccount)}</span>{' '}
             yet. Browse matches and reserve your spot.
@@ -51,7 +51,7 @@ export const MyPassesView: React.FC<MyPassesViewProps> = ({
           <button
             type="button"
             onClick={() => setCurrentView('events')}
-            className="px-6 py-3 rounded-xl bg-[#00E676] text-black font-extrabold text-xs uppercase cursor-pointer hover:bg-[#00c965]"
+            className="px-6 py-3 rounded-xl bg-[#F5A623] text-black font-extrabold text-xs uppercase cursor-pointer hover:bg-[#FFB830] shadow-lg shadow-[#F5A623]/20 transition"
           >
             View Matches
           </button>
@@ -72,17 +72,17 @@ export const MyPassesView: React.FC<MyPassesViewProps> = ({
             return (
               <div
                 key={b.id}
-                className="bg-[#0E1526] border border-[#1A263D] rounded-3xl p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6 shadow-xl"
+                className="bg-[#0D0D12] border border-[#262118] hover:border-[#F5A623]/35 rounded-3xl p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6 shadow-xl transition-all duration-300"
               >
                 <div className="space-y-2 flex-1">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span
                       className={`inline-block px-3 py-1 rounded-lg text-[10px] font-black uppercase ${
                         b.status === 'approved'
-                          ? 'bg-[#00E676]/20 text-[#00E676] border border-[#00E676]/30'
+                          ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
                           : b.status === 'rejected'
                             ? 'bg-red-500/20 text-red-400 border border-red-500/30'
-                            : 'bg-amber-400/20 text-amber-400 border border-amber-400/30'
+                            : 'bg-[#F5A623]/20 text-[#FFB830] border border-[#F5A623]/30'
                       }`}
                     >
                       {b.status === 'approved'
@@ -98,12 +98,12 @@ export const MyPassesView: React.FC<MyPassesViewProps> = ({
                     )}
                   </div>
                   <h3 className="text-xl font-extrabold text-white">{b.match_title}</h3>
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-zinc-400">
                     📅 {matchDate} • {matchTime} • 📍 {matchLocation}
                   </p>
-                  <p className="text-xs text-slate-300">
+                  <p className="text-xs text-zinc-300 tabular-nums">
                     Player: <strong className="text-white">{b.player_name}</strong> • Fee:{' '}
-                    <strong className="text-[#00E676]">{b.amount} ETB</strong> via{' '}
+                    <strong className="text-[#F5A623]">{b.amount} ETB</strong> via{' '}
                     {b.payment_method}
                   </p>
                 </div>
@@ -114,12 +114,12 @@ export const MyPassesView: React.FC<MyPassesViewProps> = ({
                       onClick={() => onViewReceipt(b.screenshot_url)}
                       src={b.screenshot_url}
                       alt="Sent Receipt"
-                      className="w-16 h-16 object-cover rounded-xl border border-[#1E2D4A] cursor-pointer hover:border-[#00E676]"
+                      className="w-16 h-16 object-cover rounded-xl border border-[#2A2419] cursor-pointer hover:border-[#F5A623] transition"
                     />
                     <button
                       type="button"
                       onClick={() => onViewReceipt(b.screenshot_url)}
-                      className="px-4 py-2.5 bg-[#111A2E] hover:bg-[#16233B] text-slate-200 font-bold text-xs rounded-xl border border-[#1E2D4A] cursor-pointer"
+                      className="px-4 py-2.5 bg-[#14141B] hover:border-[#F5A623]/50 text-zinc-200 font-bold text-xs rounded-xl border border-[#2A2419] cursor-pointer transition"
                     >
                       🖼️ View Receipt
                     </button>
