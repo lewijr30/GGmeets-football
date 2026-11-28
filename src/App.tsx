@@ -1415,15 +1415,7 @@ export function App() {
       />
 
       <div key={currentView} className="flex-1 flex flex-col animate-cinematic-enter">
-        {currentView === 'home' && (
-          <HomeView
-            events={events}
-            bookings={bookings}
-            setCurrentView={setCurrentView}
-            onOpenDetail={(event) => setDetailModalEventId(event.id)}
-            onOpenBooking={openBookingModalForEvent}
-          />
-        )}
+        {currentView === 'home' && <HomeView setCurrentView={setCurrentView} />}
 
         {currentView === 'events' && (
           <EventsView

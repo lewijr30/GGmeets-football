@@ -42,6 +42,28 @@
   }
 }
 
+@keyframes stadiumCameraDrift {
+  0% {
+    transform: scale(1.01) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: scale(1.05) translate3d(0, -0.8%, 0);
+  }
+  100% {
+    transform: scale(1.01) translate3d(0, 0, 0);
+  }
+}
+
+@keyframes floodlightShimmer {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.78;
+  }
+}
+
 .animate-cinematic-enter {
   animation: cinematicEnter 0.44s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
@@ -54,10 +76,22 @@
   animation: cinematicBackdrop 0.25s ease-out both;
 }
 
+.animate-stadium-drift {
+  animation: stadiumCameraDrift 22s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-floodlight-shimmer {
+  animation: floodlightShimmer 7s ease-in-out infinite;
+  will-change: opacity;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-cinematic-enter,
   .animate-modal-in,
-  .animate-backdrop-in {
+  .animate-backdrop-in,
+  .animate-stadium-drift,
+  .animate-floodlight-shimmer {
     animation: none !important;
   }
 }
